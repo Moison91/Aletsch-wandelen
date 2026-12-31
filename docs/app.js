@@ -1,7 +1,7 @@
 /* Scherm van Aletsch Wandelen. Alle rekenlogica staat in core.js. */
 (function () {
 'use strict';
-const C = window.Core, $ = i => document.getElementById(i), VERSIE = 3;
+const C = window.Core, $ = i => document.getElementById(i), VERSIE = 4;
 const STATUS = 'https://raw.githubusercontent.com/Moison91/Aletsch-wandelen/status/status.json', BERICHT = 'https://www.aletscharena.ch/hier-jetzt/live/statusbericht/statusbericht-winter';
 const MID = [46.395, 8.075], ALL = [[46.375, 8.018], [46.424, 8.145], [46.400, 8.085], [46.365, 8.045]], BAHN = '+41 27 928 41 41';
 
@@ -57,11 +57,17 @@ const LIFT = { // [naam, icoon, uitleg, omlaag]
   hohfluh: ['Riederalp – Hohfluh', 'stoel', 'Open stoeltjeslift: in- en uitstappen terwijl hij rijdt.', 'Hohfluh'], wurzenbord: ['Bettmeralp – Wurzenbord', 'stoel', 'Stoeltjeslift. Te voet alleen omhoog, je mag er niet mee terug.', ''],
 };
 const DAL = ['fiescheralp', 'bettmeralp', 'riederalp', 'riedmoerel', 'riederalp-west', 'bettendorf', 'bettendorf-bettmeralp'], TOP = ['moosfluh', 'bettmerhorn', 'eggishorn', 'hohfluh', 'wurzenbord'];
+const KORT = n => n.replace(/ \(.*| VS$/, '');
 const DORP = [['Riederalp', 46.3785, 8.0265], ['Bettmeralp', 46.3885, 8.0615], ['Fiescheralp', 46.4125, 8.1035], ['Fiesch', 46.4022, 8.1360], ['Mörel', 46.3560, 8.0460], ['Betten Dorf', 46.3757, 8.0690], ['Fieschertal', 46.4243, 8.1431]];
-const GOMS = [ // begin en eind bij het station; cijfers van goms.ch
-  { naam: 'Rondje vliegveld Münster', van: 'Münster VS', naar: 'Münster VS', km: 2.8, up: 39, down: 39, min: null, url: 'https://www.goms.ch/tour/rundweg-muenster-flugplatz', tekst: 'Vlak rondje, begint en eindigt bij het station.' },
-  { naam: 'Münster – Reckingen', van: 'Münster VS', naar: 'Reckingen VS', km: 3.1, up: 6, down: 49, min: 60, url: 'https://www.goms.ch/tour/mattenweg-muenster-reckingen', tekst: 'Van station naar station, licht omlaag door de weiden.' },
-];
+/* Wandelgebieden aan het spoor. Paden zelf staan in data/trein.json; 'link' zijn officiële paden die we niet goed op de kaart krijgen. */
+const STREEK = {
+  goms: { naam: 'Het Goms', sub: 'Vlakke paden tussen bergdorpen. Trein R43, 15 tot 60 minuten.', bij: 'Goms', tel: '+41 27 974 68 68', wie: 'Goms Tourismus', dicht: '16:00', noot: 'De winterpaden in het Goms zijn open van 9 tot 16 uur.', link: [
+    { naam: 'Mattenweg Münster – Reckingen', van: 'Münster VS', naar: 'Reckingen VS', km: 3.1, up: 6, down: 49, min: 60, url: 'https://www.goms.ch/tour/mattenweg-muenster-reckingen', tekst: 'Van station naar station, licht omlaag door de weiden.' }] },
+  urseren: { naam: 'Andermatt', sub: 'Breed hoog dal. Trein R43, bijna anderhalf uur. Kijk of hij doorrijdt.', bij: 'Andermatt', noot: 'Dit ligt hoog: het kan er veel kouder zijn dan in Fiesch.', link: [] },
+  mattertal: { naam: 'Täsch, bij Zermatt', sub: 'Vlak dal tussen hoge bergen. Trein R43 en R42, ongeveer twee uur heen.', bij: 'Täsch', noot: 'Een lange dag: vertrek vroeg. Vaak moet je in Brig overstappen.', link: [
+    { naam: 'Rondje Täsch door het dal', dek: Array(20).fill('taeschrond'), van: 'Täsch', naar: 'Täsch', km: 4.4, up: 32, down: 32, min: 70, url: 'https://zermatt.swiss/p/rundwanderung-taesch-nr-132-01tVj000005EwNpIAK', tekst: 'Bijna vlak rondje door het dal bij Täsch.' },
+    { naam: 'Panoramaweg Täsch', dek: Array(20).fill('taeschpanorama'), van: 'Täsch', naar: 'Täsch', km: 2.9, up: 47, down: 47, min: 70, url: 'https://zermatt.swiss/p/panoramaweg-taesch-nr-130-01tVj000005EufJIAS', tekst: 'Kort rondje rond het dorp, met uitzicht op hoge bergen.' }] },
+};
 
 /* ---------- toestand ---------- */
 let D = null, G = null, ST = { straten: [], doelen: [] }, ele = () => null, far = () => null, tops = [], V = null, live = load('liften'), stand = load('paden'), wx = load('weer');
@@ -85,7 +91,7 @@ const dichtTraject = x => !!(x && stand && Date.now() - stand.at < C.VERS && sta
 
 /* ---------- kaart ---------- */
 const pad3 = () => innerWidth >= 760 ? { top: 60, bottom: 40, left: 500, right: 100 } : { top: $('top').offsetHeight + 50, bottom: innerHeight - $('sheet').getBoundingClientRect().top + 26, left: 26, right: 84 };
-const fit = c => { if (V && c && c.length) V.fit(c, pad3()); };
+let beeld = null; const fit = c => { beeld = c; if (V && c && c.length) V.fit(c, pad3()); };
 function draw() {
   if (!V || !D) return; const busy = !!R, rang = { '': 0, deels: 0, dicht: 1, open: 2 };
   V.data({ rustig: busy, pistes: D.pistes, paden: D.paden.map(t => ({ id: 'pad:' + t.id, c: t.c, st: pst(t) })).sort((a, b) => rang[a.st] - rang[b.st]).map(x => ({ ...x, kleur: KLEUR[x.st] })).concat(D.trajecten.filter(t => stand && Date.now() - stand.at < C.VERS && stand.paden[t.id]).map(t => ({ id: '', c: t.c, kleur: KLEUR[stand.paden[t.id]] }))),
@@ -102,7 +108,7 @@ async function kaart() {
     V = await window.Drie.open($('map3'), { box: [46.345, 7.975, 46.455, 8.175], winter: W('ch.swisstopo.pixelkarte-farbe-winter') + 'jpeg', foto: W('ch.swisstopo.swissimage') + 'jpeg', steil: W('ch.swisstopo.hangneigung-ueber_30') + 'png', flag: svg('flag'), icons: ICON, ele, far: p => far(p),
       land: [['data/land.jpg', [[46.55886, 7.822266], [46.255847, 8.349609]]], ['data/land2.jpg', [[46.468133, 7.954102], [46.346928, 8.195801]]]],
       onPick: pick, onDrag: () => { follow = false; $('gps').classList.remove('on'); }, onTap() {}, onFly: vlucht, onTurn: b => { b = Math.abs(((b + 540) % 360) - 180) < 2 ? 0 : b; $('noord').hidden = !b || !set.plat; $('noord').firstChild.style.transform = 'rotate(' + -b + 'deg)'; } });
-    $('map3').append(h('small', { class: 'bron' }, '© OpenStreetMap, swisstopo, ASTRA, Mapzen')); V.flat(set.plat, true); V.base(set.kaart); $('d3').setAttribute('aria-pressed', !set.plat); draw(); drawMe(); fit(R ? R.line : ALL);
+    $('map3').append(h('small', { class: 'bron' }, '© OpenStreetMap, swisstopo, ASTRA, Mapzen')); V.flat(set.plat, true); V.base(set.kaart); $('d3').setAttribute('aria-pressed', !set.plat); draw(); drawMe(); if (!R && beeld && view && /^(pad:|plan)/.test(view)) V.route(beeld); fit(R ? R.line : beeld || ALL); // stond er al een pad open?
   } catch (e) { V = null; $('map3').replaceChildren(h('p', { class: 'geenkaart' }, 'De kaart kan nu niet laden. De rest van de app werkt gewoon.')); $('d3').hidden = true; }
   $('d3').classList.remove('wait');
 }
@@ -157,12 +163,17 @@ const GROEP = [['makkelijk', 'Makkelijk', 'Weinig klimmen, niet te lang.'], ['mi
 const lijstRij = t => h('button', { class: 'pad', type: 'button', onclick: () => pad(t) }, h('b', null, t.naam), h('span', { class: 'maat' }, maat(t), h('br'), hoogteTekst(t)), padBord(t));
 function home() {
   tab = 'wandelen'; view = null; if (!D) return show(kop('Wandelen', 'De paden worden geladen…'));
-  const by = k => D.paden.filter(t => C.zwaarte(t) === k).sort((a, b) => (pst(a) === 'dicht') - (pst(b) === 'dicht')), zw = by('zwaar'), installed = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
+  const by = k => D.paden.filter(t => !t.streek && t.id !== 'fieschertal' && C.zwaarte(t) === k).sort((a, b) => (pst(a) === 'dicht') - (pst(b) === 'dicht')), zw = by('zwaar'), installed = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
   show(kop('Waar gaan we wandelen?'), weerKaart(), waarschuwing(), row(disc('home', 'huis'), 'Lopen vanaf huis', 'Naar het station, een winkel of een rondje door de buurt', buurt),
-    GROEP.map(([k, t, s]) => [h('h2', null, t), s && h('small', null, s), by(k).map(lijstRij), k === 'makkelijk' && !installed && /iPhone|iPad|Android/.test(navigator.userAgent) && h('div', { class: 'note' }, h('b', null, 'Zet deze app op je beginscherm. '), (/Android/.test(navigator.userAgent) ? 'Tik in Chrome rechtsboven op de drie puntjes en kies “Toevoegen aan startscherm” of “App installeren”.' : 'Tik in Safari op het vierkantje met de pijl omhoog en kies “Zet op beginscherm”.') + ' Open de app daar één keer thuis op wifi: dan werken de kaart en de paden ook zonder bereik.')]),
-    h('h2', null, 'Met de trein naar het Goms'), h('small', null, 'Deze paden staan niet op onze kaart. Volg de roze bordjes.'), GOMS.map(g => h('button', { class: 'pad', type: 'button', onclick: () => goms(g) }, h('b', null, g.naam), h('span', { class: 'maat' }, maat(g), h('br'), hoogteTekst(g)), h('span', { class: 'st weet' }, 'Niet bekend of dit pad open is'))),
-    h('h2', null, 'Lang of zwaar'), zwaar ? zw.map(lijstRij) : btn('alt', 'down', 'Toon ' + zw.length + ' zware wandelingen', () => { zwaar = true; home(); }),
+    h('h2', null, 'In het dal, zonder lift'), D.paden.filter(t => t.id === 'fieschertal' || t.streek === 'dal').map(lijstRij), h('h2', null, 'Met de trein'), h('small', null, 'Wandelen in een ander gebied, met treintijden heen en terug.'), Object.entries(STREEK).map(([k, x]) => row(disc('trein'), x.naam, x.sub, () => streek(k))), h('h2', null, 'Boven, met de lift'),
+    GROEP.map(([k, t, s]) => [h('h3', null, t), s && h('small', null, s), by(k).map(lijstRij), k === 'makkelijk' && !installed && /iPhone|iPad|Android/.test(navigator.userAgent) && h('div', { class: 'note' }, h('b', null, 'Zet deze app op je beginscherm. '), (/Android/.test(navigator.userAgent) ? 'Tik in Chrome rechtsboven op de drie puntjes en kies “Toevoegen aan startscherm” of “App installeren”.' : 'Tik in Safari op het vierkantje met de pijl omhoog en kies “Zet op beginscherm”.') + ' Open de app daar één keer thuis op wifi: dan werken de kaart en de paden ook zonder bereik.')]),
+    h('h3', null, 'Lang of zwaar'), zwaar ? zw.map(lijstRij) : btn('alt', 'down', 'Toon ' + zw.length + ' zware wandelingen', () => { zwaar = true; home(); }),
     btn('alt', 'gear', 'Instellingen en uitleg', instellingen, { style: 'margin-top:26px' }));
+}
+function streek(k) { // alle wandelingen in één gebied aan het spoor
+  const S = STREEK[k], l = D.paden.filter(t => t.streek === k), orde = { makkelijk: 0, middel: 1, zwaar: 2 }; tab = 'wandelen'; view = 'streek' + k; vouw(false); draw();
+  show(terug(home, 'Alle wandelingen'), kop('Met de trein: ' + S.naam, S.sub), S.noot && h('div', { class: 'note' }, S.noot), l.sort((a, b) => orde[C.zwaarte(a)] - orde[C.zwaarte(b)]).map((t, i, a) => [(!i || C.zwaarte(a[i - 1]) !== C.zwaarte(t)) && h('h2', null, { makkelijk: 'Makkelijk', middel: 'Iets meer klimmen of dalen', zwaar: 'Lang of zwaar' }[C.zwaarte(t)]), lijstRij(t)]),
+    S.link.length > 0 && [h('h2', null, 'Niet op onze kaart'), h('small', null, 'Volg hier de roze bordjes. De app kan niet de weg wijzen.'), S.link.map(g => h('button', { class: 'pad', type: 'button', onclick: () => ander(k, g) }, h('b', null, g.naam), h('span', { class: 'maat' }, maat(g), h('br'), hoogteTekst(g)), padBord({ dek: g.dek || [] })))]); fit(l.flatMap(t => t.c.filter((_, i) => i % 9 === 0)));
 }
 function weerNu() { if (!wx || !wx.d) return null; const q = wx.d[1].hourly, i = q.time.findIndex(t => t > Date.now() / 1000 - 3600); return i < 0 || Date.now() - wx.at > 216e5 ? null : { q, i }; }
 function weerKaart() {
@@ -173,17 +184,19 @@ function waarschuwing() {
   const w = weerNu(), l = []; if (w) { const n = [0, 1, 2, 3, 4].map(i => w.i + i).filter(i => i < w.q.time.length), stoot = Math.max(...n.map(i => w.q.wind_gusts_10m[i] || 0)), voel = Math.min(...n.map(i => w.q.apparent_temperature[i])), zicht = Math.min(...n.map(i => w.q.visibility[i] ?? 1e5)); if (stoot >= 60) l.push('Harde windstoten tot ' + Math.round(stoot) + ' km per uur. Liften kunnen stilstaan.'); if (zicht < 800) l.push('Mist of slecht zicht verwacht. Kies een pad in het dal.'); if (voel <= -15) l.push('Het voelt boven als ' + Math.round(voel) + ' graden. Kleed je heel warm aan.'); }
   return l.length ? h('div', { class: 'note w' }, h('b', null, 'Let op. '), l.join(' ')) : null;
 }
-const liftTerug = t => { const l = PLEK[t.naar].lift; return l[0]; };
+const liftTerug = t => PLEK[t.naar].lift[0];
+const vraagNa = t => { const S = STREEK[t.streek], n = S ? S.tel : BAHN; return n ? [S ? 'Vraag het bij ' + S.wie + ': ' : 'Vraag het bij het liftstation of het hotel, of bel ', h('a', { class: 'link', href: 'tel:' + n.replace(/\s/g, '') }, n), '.'] : 'Vraag het op het station of bij het toeristenbureau.'; };
 function pad(t) {
-  if (R) stop(true); tab = 'wandelen'; view = 'pad:' + t.id; vouw(false); const s = pst(t), nu = Date.now(), z = C.zonOnder(new Date(), MID), eind = C.uiterlijk(t, new Date(), z, liftTerug(t)), pm = t.piste.reduce((a, x) => a + x[1] - x[0] + 10, 0), bank = t.langs.filter(x => D.plekken[x[1]].s === 'bank').length, zon = zonTot(t);
-  show(terug(home, 'Alle wandelingen'), kop(t.naam, t.tekst), padBord(t), h('div', { class: 'nums' }, [[String(t.km).replace('.', ',') + ' km', 'lang'], ['± ' + lang(C.duur(t)), 'in rustig tempo'], [t.up + ' m', 'omhoog'], [t.down + ' m', 'omlaag']].map(([a, b]) => h('div', null, h('b', null, a), h('small', null, b)))),
-    s === 'dicht' ? h('div', { class: 'note r' }, h('b', null, 'Een deel van dit pad is dicht gemeld. '), 'Kies vandaag een andere wandeling.') : s !== 'open' ? h('div', { class: 'note' }, h('b', null, s === 'deels' ? 'We weten het niet van het hele pad. ' : 'We weten niet of dit pad open is. '), 'Vraag het bij het liftstation of het hotel, of bel ', h('a', { class: 'link', href: 'tel:' + BAHN.replace(/\s/g, '') }, BAHN), '. Zie je een bord “gesperrt”? Keer dan om.') : h('div', { class: 'note' }, 'Zie je toch een bord “gesperrt”? Dan is het pad dicht en keer je om.'),
-    nu > eind && nu < z + 36e5 && h('div', { class: 'note w' }, h('b', null, 'Het is te laat om dit nu nog te lopen. '), 'Je bent dan niet op tijd terug voor het donker of de laatste lift.'), nu <= eind && h('div', { class: 'note' }, h('b', null, 'Vertrek uiterlijk om ' + clock(eind) + '. '), 'Dan ben je ruim voor donker en de laatste lift terug.'),
-    pm > 0 && h('div', { class: 'note w' }, h('b', null, 'Hier zijn ook skiërs. '), t.piste.length > 1 ? 'Dit pad kruist of raakt op ' + t.piste.length + ' plekken een piste' : 'Dit pad raakt op één plek een piste', pm > 250 ? ', samen ongeveer ' + km(pm) + '. Dat kan een stuk er vlak naast zijn.' : '.', ' Kijk omhoog, steek vlot over en blijf op het wandelpad.'),
+  if (R) stop(true); tab = 'wandelen'; view = 'pad:' + t.id; vouw(false); const s = pst(t), nu = Date.now(), z = C.zonOnder(new Date(), MID), S = STREEK[t.streek], eind = Math.min(C.uiterlijk(t, new Date(), z, liftTerug(t)), S && S.dicht ? new Date().setHours(0, C.hm(S.dicht), 0, 0) - C.duur(t) * 1000 : Infinity), pm = t.piste.reduce((a, x) => a + x[1] - x[0] + 10, 0), bank = t.langs.filter(x => D.plekken[x[1]].s === 'bank').length, zon = zonTot(t);
+  show(terug(() => S ? streek(t.streek) : home(), S ? S.naam : 'Alle wandelingen'), kop(t.naam, t.tekst), padBord(t), h('div', { class: 'nums' }, [[String(t.km).replace('.', ',') + ' km', 'lang'], ['± ' + lang(C.duur(t)), 'in rustig tempo'], [t.up + ' m', 'omhoog'], [t.down + ' m', 'omlaag']].map(([a, b]) => h('div', null, h('b', null, a), h('small', null, b)))),
+    s === 'dicht' ? h('div', { class: 'note r' }, h('b', null, 'Een deel van dit pad is dicht gemeld. '), 'Kies vandaag een andere wandeling.') : s !== 'open' ? h('div', { class: 'note' }, h('b', null, s === 'deels' ? 'We weten het niet van het hele pad. ' : 'We weten niet of dit pad open is. '), vraagNa(t), ' Zie je een bord “gesperrt”? Keer dan om.') : h('div', { class: 'note' }, 'Zie je toch een bord “gesperrt”? Dan is het pad dicht en keer je om.'),
+    nu > eind && nu < z + 36e5 && h('div', { class: 'note w' }, h('b', null, 'Het is te laat om dit nu nog te lopen. '), S ? 'Je bent dan niet klaar voordat het donker wordt' + (S.dicht ? ' of het pad sluit.' : '.') : t.streek ? 'Je bent dan niet voor het donker terug.' : 'Je bent dan niet op tijd terug voor het donker of de laatste lift.'), nu <= eind && h('div', { class: 'note' }, h('b', null, 'Vertrek uiterlijk om ' + clock(eind) + '. '), S ? 'Dan ben je ruim voor donker' + (S.dicht ? ' en voor ' + S.dicht + ' uur' : '') + ' bij het station.' : t.streek ? 'Dan ben je ruim voor donker terug.' : 'Dan ben je ruim voor donker en de laatste lift terug.'),
+    pm > 0 && h('div', { class: 'note w' }, h('b', null, 'Hier zijn ook skiërs. '), t.piste.length > 1 ? 'Dit pad kruist of raakt op ' + t.piste.length + ' plekken een piste' : 'Dit pad raakt op één plek een piste', pm > 250 ? ', samen ongeveer ' + km(pm) + '. Dat kan een stuk er vlak naast zijn.' : '.', t.id === 'laxfiesch' ? ' Hier is dat ook de sleebaan.' : '', ' Kijk omhoog, steek vlot over en blijf op het wandelpad.'),
+    t.loipe > 100 && h('div', { class: 'note' }, h('b', null, 'Hier zijn ook langlaufers. '), 'Een deel loopt vlak naast de langlaufloipe. Loop niet in de sporen.'), t.streek && h('div', { class: 'note' }, 'Volg altijd de roze bordjes. Ze kunnen op een enkele plek anders lopen dan de lijn op onze kaart.'),
     btn('big', 'walk', 'Start wandeling', () => { begin(padRoute(t)); }), btn('alt', 'fly', 'Bekijk vanuit de lucht', () => vlieg(t.c)), btn('alt', 'play', 'Eerst oefenen, zonder te lopen', () => { begin(padRoute(t), true); }),
     h('h2', null, 'Zo kom je er'), reis('fiesch', t.van), t.naar !== 'fiesch' && [h('h2', null, 'Zo kom je terug'), reis(t.naar, 'fiesch')], t.id === 'fieschertal' && [h('h2', null, 'Moe in Fieschertal?'), h('p', null, 'Neem de bus vanaf het dorpsplein terug naar het station van Fiesch.'), ritLijst('Fieschertal, Dorfplatz', 'Fiesch')],
     zon && h('div', { class: 'note' }, h('b', null, zon), ' Wolken tellen hier niet mee.'),
-    h('h2', null, 'Onderweg'), h('small', null, bank ? bank + (bank === 1 ? ' bankje' : ' bankjes') + ' op de kaart. We weten niet of ze sneeuwvrij zijn. Een wc of restaurant kan dicht zijn.' : 'Op dit pad staan geen bankjes op de kaart.'), langsLijst(t));
+    h('h2', null, 'Onderweg'), h('small', null, bank ? bank + (bank === 1 ? ' bankje' : ' bankjes') + ' op de kaart. We weten niet of ze sneeuwvrij zijn. Een wc of restaurant kan dicht zijn.' : 'Op dit pad staan geen bankjes op de kaart.'), langsLijst(t), t.url && naarbuiten('Bekijk het pad op de officiële site', t.url));
   draw(); if (V) { V.route(t.c); } fit(t.c);
 }
 const NAAM = { bank: 'Bankje', wc: 'Wc', eten: 'Restaurant' };
@@ -192,11 +205,10 @@ function langsLijst(t) { // bankjes die dicht bij elkaar staan samen nemen
   return o.map(x => row(disc(x.s, x.s), x.s === 'eten' ? x.k.n : x.n > 1 ? x.n + ' bankjes' : NAAM[x.s], 'Na ' + (x.m0 < 50 ? 'het begin' : km(x.m0)), () => plekInfo(x.k, t)));
 }
 function zonTot(t) { const punten = [.15, .35, .5, .65, .85].map(f => C.at(t.c, C.length(t.c) * f)), d = new Date(); d.setHours(8, 0, 0, 0); let van = null, tot = null; for (let x = +d; x < +d + 36e6; x += 9e5) { const s = C.sun(x, MID); if (punten.filter(p => C.sunny(p, s, ele, far)).length >= 3) { van = van || x; tot = x; } } return van ? 'De zon schijnt hier van ongeveer ' + clock(van) + ' tot ' + clock(tot) + '.' : 'Dit pad ligt vandaag vooral in de schaduw van de bergen.'; }
-function goms(g) {
-  tab = 'wandelen'; view = 'goms' + g.naam; vouw(false); draw();
-  show(terug(home, 'Alle wandelingen'), kop(g.naam, g.tekst), h('span', { class: 'st weet' }, 'Niet bekend of dit pad open is'), h('div', { class: 'nums' }, [[String(g.km).replace('.', ',') + ' km', 'lang'], ['± ' + lang(C.duur(g)), 'in rustig tempo'], [g.up + ' m', 'omhoog'], [g.down + ' m', 'omlaag']].map(([a, b]) => h('div', null, h('b', null, a), h('small', null, b)))),
-    h('div', { class: 'note' }, h('b', null, 'Dit pad staat niet op onze kaart. '), 'De app kan je hier dus niet de weg wijzen, en “Ik ben moe” werkt er niet. Volg de roze bordjes. De winterpaden in het Goms zijn open van 9 tot 16 uur. Vraag of dit pad open is: ', h('a', { class: 'link', href: 'tel:+41279746868' }, '+41 27 974 68 68'), '.'),
-    naarbuiten('Bekijk het pad op goms.ch', g.url), h('h2', null, 'Trein erheen'), ritLijst('Fiesch', g.van), h('h2', null, 'Trein terug'), ritLijst(g.naar, 'Fiesch'));
+function ander(k, g) { // officieel pad dat niet op onze kaart staat
+  const S = STREEK[k]; tab = 'wandelen'; view = 'ander' + g.naam; vouw(false); draw();
+  show(terug(() => streek(k), S.naam), kop(g.naam, g.tekst), padBord({ dek: g.dek || [] }), h('div', { class: 'nums' }, [[String(g.km).replace('.', ',') + ' km', 'lang'], ['± ' + lang(C.duur(g)), 'in rustig tempo'], [g.up + ' m', 'omhoog'], [g.down + ' m', 'omlaag']].map(([a, b]) => h('div', null, h('b', null, a), h('small', null, b)))),
+    h('div', { class: 'note' }, h('b', null, 'Dit pad staat niet op onze kaart. '), 'De app kan je hier dus niet de weg wijzen. Volg de roze bordjes. ', S.noot, ' ', vraagNa({ streek: k })), naarbuiten('Bekijk het pad op de officiële site', g.url), h('h2', null, 'Trein erheen'), ritLijst('Fiesch', g.van), h('h2', null, 'Trein terug'), ritLijst(g.naar, 'Fiesch'));
 }
 
 /* ---------- onderweg ---------- */
@@ -241,6 +253,8 @@ const huisBuiten = () => set.huis ? h('a', { class: 'big', href: /Android/.test(
 
 /* ---------- van deur tot deur door het dorp ---------- */
 const STATION = PLEK.fiesch.p, DOELNAAM = { supermarket: 'Supermarkt', bakery: 'Bakker', butcher: 'Slager', pharmacy: 'Apotheek', post_office: 'Postkantoor', place_of_worship: 'Kerk' };
+/* Het station waar je nu in de buurt bent, als dat niet Fiesch is. */
+const stationBij = p => Object.entries(PLEK).filter(([, x]) => x.halte || x === PLEK.fiesch).map(([k, x]) => [k, C.dist(p, x.p)]).filter(x => x[1] < 4000).sort((a, b) => a[1] - b[1]).map(x => x[0])[0] || 'fiesch';
 const inDorp = p => !!(p && G && C.moe(G, p, { reach: 250 }).naar), echteMe = () => me && !demo ? me : null;
 /* Waar vertrek je? Eerst je eigen plek, anders het huis, anders het station van Fiesch. */
 function vertrek(anders) { const m = echteMe(); return m && inDorp(m.p) ? { p: m.p, n: 'waar je nu bent' } : set.huis && inDorp(set.huis) && anders !== 'huis' ? { p: set.huis, n: 'jullie huis' } : { p: STATION, n: 'het station van Fiesch' }; }
@@ -250,24 +264,25 @@ function straatRoute(x, titel, naar, soort = 'moe') {
   r.piste = r.piste.filter(q => { const p = C.at(r.line, (q[0] + q[1]) / 2); return !straat.some(e => C.project(p, G.punten[e.a], G.punten[e.b]).d < 3); }); return r;
 }
 function loop(doel, houd) { // doel: 'huis', 'station', 'pad' of een plek uit de lijst
-  const huis = doel === 'huis', p = huis ? set.huis : doel === 'station' ? STATION : doel === 'pad' ? D.paden.find(t => t.id === 'fieschertal').c[0] : doel.p, titel = huis ? 'Naar huis' : doel === 'station' ? 'Naar het station en de lift' : doel === 'pad' ? 'Naar het pad langs de beek' : 'Naar ' + doel.n;
+  const huis = doel === 'huis', p = huis ? set.huis : doel === 'station' ? PLEK[stationBij(vertrek().p)].p : doel === 'pad' ? D.paden.find(t => t.id === 'fieschertal').c[0] : doel.p, titel = huis ? 'Naar huis' : doel === 'station' ? (stationBij(vertrek().p) === 'fiesch' ? 'Naar het station en de lift' : 'Naar station ' + PLEK[stationBij(vertrek().p)].naam) : doel === 'pad' ? 'Naar het pad langs de beek' : 'Naar ' + doel.n;
   const van = vertrek(huis && 'huis'), x = C.moe(G, van.p, { dicht: dichtTraject }).naar(p, 150);
-  plan(x && straatRoute(x, titel, huis ? '' : ''), titel, van, () => loop(doel, true));
+  if (!x && huis && stationBij(van.p) !== 'fiesch') return naarhuis(stationBij(van.p)); // te ver om te lopen: eerst met de trein
+  plan(x && straatRoute(x, titel, ''), titel, van, () => loop(doel, true));
 }
 function plan(r, titel, van, opnieuw) {
   tab = 'wandelen'; view = 'plan' + titel; vouw(false); if (!r) { return show(terug(buurt), kop(titel), h('div', { class: 'note w' }, 'Hier vind ik geen weg over straten en paden die we kennen.')); }
-  show(terug(buurt), kop(titel, 'Vanaf ' + van.n), h('div', { class: 'nums' }, [[km(r.m), 'lang'], ['± ' + lang(r.sec), 'in rustig tempo'], [r.up + ' m', 'omhoog'], [r.down + ' m', 'omlaag']].map(([a, b]) => h('div', null, h('b', null, a), h('small', null, b)))), btn('big', 'walk', 'Start', () => begin(r)), btn('alt', 'play', 'Eerst oefenen, zonder te lopen', () => begin(r, true)), !echteMe() && btn('alt', 'gps', 'Vertrek van waar ik nu ben', () => gpsOn(() => { if (!inDorp(me.p)) say('Je bent nu niet in Fiesch. Ik reken daarom vanaf ' + van.n + '.'); opnieuw(); })),
+  show(terug(buurt), kop(titel, 'Vanaf ' + van.n), h('div', { class: 'nums' }, [[km(r.m), 'lang'], ['± ' + lang(r.sec), 'in rustig tempo'], [r.up + ' m', 'omhoog'], [r.down + ' m', 'omlaag']].map(([a, b]) => h('div', null, h('b', null, a), h('small', null, b)))), btn('big', 'walk', 'Start', () => begin(r)), btn('alt', 'play', 'Eerst oefenen, zonder te lopen', () => begin(r, true)), !echteMe() && btn('alt', 'gps', 'Vertrek van waar ik nu ben', () => gpsOn(() => { if (!inDorp(me.p)) say('Je bent nu niet in een dorp dat we kennen. Ik reken daarom vanaf ' + van.n + '.'); opnieuw(); })),
     r.smal > 15 && h('div', { class: 'note w' }, h('b', null, 'Let op je voeten. '), 'Ongeveer ' + km(r.smal) + ' gaat over een trap of paadje. Daar kan sneeuw of ijs liggen.'), r.druk > 40 && h('div', { class: 'note' }, 'Ongeveer ' + km(r.druk) + ' loopt langs een drukkere weg. We weten niet of daar overal een stoep is.'), h('div', { class: 'note' }, 'We weten niet welke straten sneeuwvrij of glad zijn.'),
     h('h2', null, 'Zo loop je'), r.bochten.length ? r.bochten.map(([m, k, s]) => row(disc(k), 'Na ' + km(m) + ' ' + k + 'af', s)) : h('p', null, 'Volg de roze lijn, bijna steeds rechtdoor.'));
   draw(); if (V) V.route(r.line); fit(r.line);
 }
 function buurt() {
-  tab = 'wandelen'; view = 'buurt'; vouw(false); if (!G) return show(terug(home), kop('Lopen vanaf huis', 'De straten worden geladen…')); draw(); const van = vertrek(), net = C.moe(G, van.p), ver = p => { const x = net.naar(p, 150); return x ? km(x.m) + ', ongeveer ' + lang(C.sec(x.m, ...C.hoogte(x.line, ele))) : ''; }, m = echteMe();
-  const doelen = ST.doelen.map(d => [d, net.naar(d.p, 150)]).filter(x => x[1]).sort((a, b) => a[1].m - b[1].m), eten = D.plekken.filter(k => k.s === 'eten' && k.n && C.dist(k.p, van.p) < 1200).map(k => [k, net.naar(k.p, 150)]).filter(x => x[1]).sort((a, b) => a[1].m - b[1].m).slice(0, 6), rij = (i, t, s, f, c) => row(disc(i, c), t, s, f);
-  show(terug(home), kop('Lopen vanaf huis', 'Afstanden vanaf ' + van.n), !set.huis && h('div', { class: 'note' }, h('b', null, 'De app weet nog niet waar jullie slapen. '), 'Tik hieronder als je in het huis bent. Dat blijft alleen op deze telefoon.', btn('big blauw', 'home', 'Ik ben nu in ons huis', () => zetHuis(buurt))), set.huis && m && C.dist(m.p, set.huis) > 60 && naarHuis(),
-    rij('trein', 'Station en lift', ver(STATION), () => loop('station')), rij('walk', 'Begin van het pad naar Fieschertal', ver(D.paden.find(t => t.id === 'fieschertal').c[0]), () => loop('pad')),
+  tab = 'wandelen'; view = 'buurt'; vouw(false); if (!G) return show(terug(home), kop('Lopen vanaf huis', 'De straten worden geladen…')); draw(); const van = vertrek(), hier = stationBij(van.p), fi = hier === 'fiesch', net = C.moe(G, van.p), ver = p => { const x = net.naar(p, 150); return x ? km(x.m) + ', ongeveer ' + lang(C.sec(x.m, ...C.hoogte(x.line, ele))) : ''; }, m = echteMe();
+  const doelen = ST.doelen.map(d => [d, net.naar(d.p, 150)]).filter(x => x[1] && x[1].m < 2000).sort((a, b) => a[1].m - b[1].m), eten = D.plekken.filter(k => k.s === 'eten' && k.n && C.dist(k.p, van.p) < 1200).map(k => [k, net.naar(k.p, 150)]).filter(x => x[1]).sort((a, b) => a[1].m - b[1].m).slice(0, 6), rij = (i, t, s, f, c) => row(disc(i, c), t, s, f);
+  show(terug(home), kop(fi ? 'Lopen vanaf huis' : 'Lopen in ' + PLEK[hier].naam, 'Afstanden vanaf ' + van.n), !set.huis && h('div', { class: 'note' }, h('b', null, 'De app weet nog niet waar jullie slapen. '), 'Tik hieronder als je in het huis bent. Dat blijft alleen op deze telefoon.', btn('big blauw', 'home', 'Ik ben nu in ons huis', () => zetHuis(buurt))), set.huis && m && C.dist(m.p, set.huis) > 60 && naarHuis(),
+    rij('trein', fi ? 'Station en lift' : 'Station ' + PLEK[hier].naam, ver(PLEK[hier].p), () => loop('station')), fi && rij('walk', 'Begin van het pad naar Fieschertal', ver(D.paden.find(t => t.id === 'fieschertal').c[0]), () => loop('pad')),
     h('h2', null, 'Rondje door de buurt'), [[1000, 'Kort rondje'], [2000, 'Langer rondje']].map(([L, t]) => rij('walk', t, 'Ongeveer ' + km(L), () => { const v = vertrek(), x = C.rondje(G, v.p, L, ele), r = x && straatRoute(x, t, '', 'rond'); plan(r, t, v, buurt); })),
-    h('h2', null, 'Winkels en meer'), h('small', null, 'We weten niet of ze nu open zijn.'), doelen.map(([d]) => rij(d.s === 'place_of_worship' ? 'flag' : 'tas', d.n, DOELNAAM[d.s] + '. ' + ver(d.p), () => loop(d))), eten.length > 0 && [h('h2', null, 'Eten en drinken'), eten.map(([k]) => rij('eten', k.n, ver(k.p), () => loop(k), 'eten'))]); fit([van.p, STATION]);
+    doelen.length > 0 && [h('h2', null, 'Winkels en meer'), h('small', null, 'We weten niet of ze nu open zijn.')], doelen.map(([d]) => rij(d.s === 'place_of_worship' ? 'flag' : 'tas', d.n, DOELNAAM[d.s] + '. ' + ver(d.p), () => loop(d))), eten.length > 0 && [h('h2', null, 'Eten en drinken'), eten.map(([k]) => rij('eten', k.n, ver(k.p), () => loop(k), 'eten'))]); fit([van.p, PLEK[hier].p]);
 }
 function zetHuis(na) { gpsOn(() => { if (!me || me.acc > 80) return say('Je plek is nog niet precies genoeg. Wacht even bij het raam of buiten en probeer het opnieuw.'); set.huis = me.p.map(x => +x.toFixed(5)); keep(); draw(); say('Opgeslagen. Dit is jullie huis.'); na(); }); }
 
@@ -287,20 +302,23 @@ function liftStap(id, omlaag, tip) {
 }
 function reis(van, naar) { // altijd vanuit of terug naar Fiesch
   const heen = van === 'fiesch', P = PLEK[heen ? naar : van], uit = [], lopen = (t, s) => h('div', { class: 'stap' }, disc('walk'), h('div', null, h('b', null, t), s && h('small', null, s)));
-  const trein = P.trein && P.trein !== 'Fiesch' ? h('div', { class: 'stap' }, disc('trein'), h('div', null, h('b', null, heen ? 'Trein van Fiesch naar ' + P.trein : 'Trein van ' + P.trein + ' naar Fiesch'), heen ? ritLijst('Fiesch', P.trein) : ritLijst(P.trein, 'Fiesch'))) : null;
+  const trein = P.trein && P.trein !== 'Fiesch' ? h('div', { class: 'stap' }, disc(P.met || 'trein'), h('div', null, h('b', null, heen ? (P.met ? 'Bus van station Fiesch naar ' : 'Trein van Fiesch naar ') + P.naam : (P.met ? 'Bus van ' : 'Trein van ') + P.naam + ' naar Fiesch'), heen ? ritLijst('Fiesch', P.trein) : ritLijst(P.trein, 'Fiesch'))) : null;
   if (P === PLEK.fiesch) return [lopen('Loop naar de oude talstation in Fiesch', 'Bij de grote parkeerplaats, ongeveer 5 minuten lopen vanaf het station. Daar begint het pad.'), btn('alt', 'walk', 'Wijs me de weg erheen', () => loop('pad'))];
   if (heen && P.trein) uit.push(lopen('Loop naar het station van Fiesch')); if (heen) { uit.push(trein, ...P.lift.map((l, i) => liftStap(l, false, i === P.lift.length - 1 ? P.tip : null))); if (!P.trein) uit.unshift(lopen('Loop naar het station van Fiesch', 'De lift vertrekt naast het station.')); }
   else { uit.push(...P.lift.slice().reverse().map((l, i) => liftStap(l, true, i ? null : P.tip)), trein, lopen('Loop van station Fiesch naar huis', null)); }
   return uit.filter(Boolean).concat(heen ? [btn('alt', 'walk', 'Wijs me de weg naar het station', () => loop('station'))] : [naarHuis()].filter(Boolean));
 }
-const DOEL = [['fiescheralp', 'Fiescheralp', 'Lift naast het station van Fiesch'], ['bettmeralp', 'Bettmeralp', 'Trein en lift'], ['riederalp', 'Riederalp', 'Trein en lift'], ['Münster VS', 'Münster', 'Trein, vlakke paden in het Goms'], ['Brig Bahnhofplatz', 'Brig', 'Trein, winkels en oude stad'], ['Fürgangen-Bellwald Talstation', 'Bellwald', 'Trein naar Fürgangen, dan de lift. Van die lift hebben we geen status.']];
+const DOEL = [['fiescheralp', 'Fiescheralp', 'Lift naast het station van Fiesch'], ['bettmeralp', 'Bettmeralp', 'Trein en lift'], ['riederalp', 'Riederalp', 'Trein en lift'], ['Brig Bahnhofplatz', 'Brig', 'Trein, winkels en oude stad'], ['Zermatt', 'Zermatt', 'Trein, dorp en uitzicht op de Matterhorn. Ruim twee uur.'], ['Fürgangen-Bellwald Talstation', 'Bellwald', 'Trein naar Fürgangen, dan de lift. Van die lift hebben we geen status.']];
 function reizen() {
   tab = 'reis'; view = null; const lb = liftBron(), op = lb && Date.now() - lb.at < C.VERS;
   const lift = id => row(liftDisc(id), LIFT[id][0], [liftWoord(id), C.laatsteRit(id) ? (id === 'wurzenbord' ? '. Tot ' : '. Laatste rit omlaag ') + C.laatsteRit(id) : '', id === 'wurzenbord' ? '. Alleen omhoog.' : ''], () => liftInfo(id));
-  show(kop('Trein & lift', 'Waar wil je heen vanaf Fiesch?'), DOEL.map(([k, t, s]) => row(disc(PLEK[k] && !PLEK[k].trein ? 'gondel' : 'trein'), t, s, () => tocht(k, t))),
+  show(kop('Trein & lift', 'Waar wil je heen vanaf Fiesch?'), DOEL.map(([k, t, s]) => row(disc(PLEK[k] && !PLEK[k].trein ? 'gondel' : 'trein'), t, s, () => tocht(k, t))), Object.entries(STREEK).map(([k, x]) => row(disc('trein'), 'Wandelen: ' + x.naam, x.sub, () => streek(k))),
+    row(disc('trein'), 'Ander station', 'Treintijden naar elk dorp waar je kunt wandelen', () => stations(k => tocht(k, 'Station ' + PLEK[k].naam), reizen)),
     h('h2', null, 'Liften voor wandelaars'), h('small', null, op ? 'Stand van ' + clock(lb.at) + ', via ' + (lb === live ? 'LiftRadar.' : 'de Aletsch Arena.') : lb ? 'De laatste stand is van ' + wanneer(lb.at) + '. Dat is te oud: we weten niet welke liften nu open zijn.' : 'De stand is nu niet bekend.'), DAL.map(lift), h('h2', null, 'Naar een uitzichtpunt'), TOP.map(lift),
     h('div', { class: 'note' }, h('b', null, 'Hier mag je te voet niet in: '), 'Riederfurka, Blausee, Schönbiel, Flesch, Talegga, Heimatt en alle sleepliften.'), bel(BAHN, 'Bel de Aletsch Bahnen'), h('div', { class: 'note' }, h('b', null, 'Kaartje: '), 'de Aletsch Entdeckerpass is een dagkaart voor de liften én de trein tussen Brig en Fürgangen. Vraag ernaar bij de kassa.'), btn('alt', null, 'Opnieuw ophalen', () => { status(true); }));
 }
+/* Lijst met stations aan het spoor, van west naar oost. */
+function stations(kies, weg) { view = 'stations'; show(terug(weg), kop('Welk station?'), Object.entries(PLEK).filter(([, x]) => x.halte).sort((a, b) => a[1].p[1] - b[1].p[1]).map(([k, x]) => row(disc('trein'), x.naam, null, () => kies(k)))); }
 let terugweg = false;
 function tocht(k, t, houd) {
   tab = 'reis'; view = 'tocht' + k; if (!houd) terugweg = false; vouw(false); const keus = h('div', { class: 'keus' }, [[false, 'Erheen'], [true, 'Terug naar Fiesch']].map(([v, x]) => btn('', null, x, () => { terugweg = v; tocht(k, t, true); }, { 'aria-pressed': String(terugweg === v) })));
@@ -318,15 +336,19 @@ function plekInfo(k, t) {
 
 /* ---------- ik ben moe ---------- */
 const HALTE = [ // waar kun je zonder klimmen verder?
-  ['fiescheralp', 'Lift omlaag: Fiescheralp'], ['bettmeralp', 'Lift omlaag: Bettmeralp'], ['bettmeralp2', 'Lift omlaag: Bettmeralp, via Betten Dorf', null, 'bettendorf-bettmeralp'], ['riederalp', 'Lift omlaag: Riederalp'], ['west', 'Lift omlaag: Riederalp West', [46.37598, 8.026], 'riederalp-west', 'riederalp'], ['bettendorf', 'Lift omlaag: Betten Dorf'], ['greich', 'Lift omlaag: Greich'], ['riedmoerel', 'Lift omlaag: Ried-Mörel'], ['moosfluh', 'Lift omlaag: Moosfluh', null, 'moosfluh'], ['fiesch', 'Station Fiesch', null, ''], ['bus', 'Bus in Fieschertal', [46.424348, 8.143102], '', 'bus'],
+  ['fiescheralp', 'Lift omlaag: Fiescheralp'], ['bettmeralp', 'Lift omlaag: Bettmeralp'], ['bettmeralp2', 'Lift omlaag: Bettmeralp, via Betten Dorf', null, 'bettendorf-bettmeralp'], ['riederalp', 'Lift omlaag: Riederalp'], ['west', 'Lift omlaag: Riederalp West', [46.37598, 8.026], 'riederalp-west', 'riederalp'], ['bettendorf', 'Lift omlaag: Betten Dorf'], ['greich', 'Lift omlaag: Greich'], ['riedmoerel', 'Lift omlaag: Ried-Mörel'], ['moosfluh', 'Lift omlaag: Moosfluh', null, 'moosfluh'], ['fiesch', 'Station Fiesch', null, ''], ['bus', 'Bus in Fieschertal', [46.424348, 8.143102], '', 'Fieschertal'],
 ].map(([id, t, p, lift, naar]) => ({ id, t, p: p || PLEK[id].p, lift: lift ?? PLEK[id].lift[0], naar: naar || id }));
+const metTrein = T => { // stations en paden uit data/trein.json erbij
+  for (const [n, p] of Object.entries(T.stations)) { if (n === 'Fiesch') continue; const bus = n === 'Fieschertal'; PLEK[n] = { naam: KORT(n), p, trein: bus ? 'Fieschertal, Dorfplatz' : n, lift: [], ...(bus ? { met: 'bus' } : { halte: true }) }; if (!bus) { HALTE.push({ id: n, t: 'Station ' + KORT(n), p, lift: '', naar: n }); DORP.push([KORT(n), ...p]); } }
+  const n = D.plekken.length; D.plekken.push(...T.plekken); D.pistes.push(...T.pistes); D.paden.push(...T.paden.map(t => ({ ...t, langs: t.langs.map(([m, i]) => [m, i + n]) })));
+};
 function moeTab() {
   tab = 'moe'; view = null; const uitleg = h('p', null, 'Rustig aan, stoppen mag altijd. Ga even aan de kant staan of zitten en drink wat.');
-  const dorp = [h('h2', null, me ? 'Of kies waar je bent' : 'Waar ben je?'), ['fiescheralp', 'bettmeralp', 'riederalp', 'moosfluh', 'fiesch'].map(k => row(disc(k === 'fiesch' ? 'trein' : 'gondel'), PLEK[k].naam, 'Toon de reis naar huis', () => naarhuis(k)))], hulp = h('div', { class: 'note' }, h('b', null, 'Gaat het echt niet meer? '), 'Blijf bij elkaar, blijf warm en vraag hulp aan iemand die langskomt. Of bel.', btn('big rood', 'sos', 'Naar SOS', () => open('sos')));
+  const dorp = [h('h2', null, me ? 'Of kies waar je bent' : 'Waar ben je?'), ['fiescheralp', 'bettmeralp', 'riederalp', 'moosfluh', 'fiesch'].map(k => row(disc(k === 'fiesch' ? 'trein' : 'gondel'), PLEK[k].naam, 'Toon de reis naar huis', () => naarhuis(k))), row(disc('trein'), 'Ergens anders langs het spoor', 'Kies het station', () => stations(naarhuis, moeTab))], hulp = h('div', { class: 'note' }, h('b', null, 'Gaat het echt niet meer? '), 'Blijf bij elkaar, blijf warm en vraag hulp aan iemand die langskomt. Of bel.', btn('big rood', 'sos', 'Naar SOS', () => open('sos')));
   if (!me) return show(kop('Ik ben moe'), uitleg, btn('big blauw', 'gps', 'Zoek de makkelijkste weg', () => gpsOn(() => { if (tab === 'moe') moeTab(); })), dorp, hulp);
   if (!G) return show(kop('Ik ben moe'), uitleg, h('p', { class: 'note' }, 'De paden worden nog geladen…'));
   const net = C.moe(G, me.p, { dicht: dichtTraject }); if (!net.naar) { const b = HALTE.map(x => [x, C.dist(me.p, x.p)]).sort((a, z) => a[1] - z[1])[0]; return show(kop('Ik ben moe'), uitleg, h('div', { class: 'note w' }, h('b', null, 'Je bent niet bij een winterpad dat we kennen. '), 'Daarom kan ik je geen veilige weg wijzen. Loop terug zoals je kwam, of vraag iemand.'), b[1] < 5000 && h('p', { style: 'margin-top:12px' }, 'Het dichtst bij, in een rechte lijn: ' + b[0].t.replace('Lift omlaag: ', 'de lift van ') + ', ' + km(b[1]) + '.'), dorp, hulp); }
-  const thuis = set.huis && inDorp(set.huis) && C.dist(me.p, set.huis) > 40 && net.naar(set.huis, 150), nu = Date.now(), opt = HALTE.filter(x => !(thuis && x.id === 'fiesch')).concat(thuis ? [{ id: 'huis', t: 'Naar huis lopen', p: set.huis, lift: '', naar: '' }] : []).map(x => { const s = x.lift ? lst(x.lift) : 'open'; if (s === 'dicht') return null; const r = net.naar(x.p); if (!r) return null; const M = (r.rs.some(q => q.straat) ? straatRoute : maakRoute)(r, x.t, x.naar === 'bus' ? '' : x.naar, { halte: x.id }), l = x.lift && C.laatsteRit(x.lift), d = new Date(); d.setHours(0, 0, 0, 0); return { x, s, r, M, dicht: r.dicht, laat: !!(l && nu + M.sec * 1000 > +d + C.hm(l) * 6e4 - 6e5), onzeker: !s }; }).filter(Boolean).filter((o, i, a) => (!o.dicht || !a.some(x => !x.dicht && !x.laat)) && (o.x.id !== 'bettmeralp2' || !a.some(x => x.x.id === 'bettmeralp' && !x.laat)))
+  const thuis = set.huis && inDorp(set.huis) && C.dist(me.p, set.huis) > 40 && net.naar(set.huis, 150), nu = Date.now(), opt = HALTE.filter(x => !(thuis && x.id === 'fiesch')).concat(thuis ? [{ id: 'huis', t: 'Naar huis lopen', p: set.huis, lift: '', naar: '' }] : []).map(x => { const s = x.lift ? lst(x.lift) : 'open'; if (s === 'dicht') return null; const r = net.naar(x.p); if (!r) return null; const M = (r.rs.some(q => q.straat) ? straatRoute : maakRoute)(r, x.t, x.naar, { halte: x.id }), l = x.lift && C.laatsteRit(x.lift), d = new Date(); d.setHours(0, 0, 0, 0); return { x, s, r, M, dicht: r.dicht, laat: !!(l && nu + M.sec * 1000 > +d + C.hm(l) * 6e4 - 6e5), onzeker: !s }; }).filter(Boolean).filter((o, i, a) => (!o.dicht || !a.some(x => !x.dicht && !x.laat)) && (o.x.id !== 'bettmeralp2' || !a.some(x => x.x.id === 'bettmeralp' && !x.laat)))
     .sort((a, b) => a.laat - b.laat || a.dicht - b.dicht || (a.r.kost + (a.onzeker ? 900 : 0) + (a.x.id === 'moosfluh' ? 2400 : 0)) - (b.r.kost + (b.onzeker ? 900 : 0) + (b.x.id === 'moosfluh' ? 2400 : 0)));
   const over = m => km(m.m) + ', ongeveer ' + lang(m.sec) + (m.up > 15 ? '. ' + m.up + ' m omhoog' : '. Bijna niet omhoog') + (m.down > 40 ? ', ' + m.down + ' m omlaag' : '') + '.';
   const kaart = (o, eerst) => h('button', { class: eerst ? 'best row' : 'row', type: 'button', onclick: () => begin(o.M) }, o.x.lift ? liftDisc(o.x.lift) : disc({ bus: 'bus', huis: 'home' }[o.x.id] || 'trein'), h('div', null, eerst && !o.dicht && !o.laat && h('small', { class: 'ok' }, 'De makkelijkste weg'), h('b', null, o.x.t), h('small', null, over(o.M), o.M.piste.length ? ' Je komt langs een piste.' : ''), o.onzeker && h('small', null, 'Niet bekend of deze lift rijdt. Bel ' + BAHN + '.'), o.dicht && h('small', { class: 'bad' }, 'Een deel van deze weg is dicht gemeld. Bel eerst ' + BAHN + ' en keer om bij een bord “gesperrt”.'), o.laat && h('small', { class: 'bad' }, 'De laatste rit haal je waarschijnlijk niet meer.')));
@@ -412,9 +434,9 @@ function hervat() {
 }
 async function start() {
   vouw(false); home(); const buf = u => fetch(u).then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); });
-  const [d, z, hz, t, st] = await Promise.all([json('data/wandel.json', 60000).catch(() => null), buf('data/hoogte.bin').catch(() => null), buf('data/horizon.bin').catch(() => null), json('data/toppen.json').catch(() => []), json('data/straten.json', 60000).catch(() => null)]);
+  const [d, z, hz, t, st, tr, zt] = await Promise.all([json('data/wandel.json', 60000).catch(() => null), buf('data/hoogte.bin').catch(() => null), buf('data/horizon.bin').catch(() => null), json('data/toppen.json').catch(() => []), json('data/straten.json', 60000).catch(() => null), json('data/trein.json', 60000).catch(() => null), buf('data/hoogte-trein.bin').catch(() => null)]);
   if (!d) return show(kop('De paden konden niet laden', 'Zoek even bereik of wifi.'), btn('big', null, 'Opnieuw proberen', () => location.reload()));
-  if (z) ele = C.terrain(z); if (hz) far = C.terrain(hz, { s: 46.05, w: 7.5, dLat: .002, dLon: .003, rows: 326, cols: 384 }); tops = t; for (const p of d.paden) p.dek = C.dekking(p.c, d.trajecten); D = d; if (st) ST = st; G = C.net(D.paden, ele, ST.straten);
+  const l = [z && C.terrain(z), ...(tr && zt ? tr.vakken.map(v => C.terrain(zt.slice(v.off, v.off + v.rows * v.cols * 2), v)) : [])].filter(Boolean); ele = p => { for (const f of l) { const e = f(p); if (e != null) return e; } return null; }; if (hz) far = C.terrain(hz, { s: 46.05, w: 7.5, dLat: .002, dLon: .003, rows: 326, cols: 384 }); tops = t; D = d; if (tr) metTrein(tr); for (const p of d.paden) p.dek = p.status ? Array(20).fill(p.status) : C.dekking(p.c, d.trajecten); if (st) ST = st; G = C.net(D.paden, ele, ST.straten);
   home(); kaart(); hervat(); status(); skyNow(); haalWeer(); setInterval(() => { if (!document.hidden) { status(); skyNow(); haalWeer(); } }, 6e4);
 }
 document.addEventListener('visibilitychange', () => { if (document.hidden) return; if (R && R.nav) schermAan(); status(); skyNow(); haalWeer(); });

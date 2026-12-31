@@ -1,0 +1,94 @@
+// Maakt docs/data/trein.json: winterwandelpaden in het dal en langs de treinen R42 en R43.
+// Goms: de officiële rondjes van goms.ch wijzen aan wélke wegen het zijn, de lijn zelf komt uit OpenStreetMap. Klopt dat niet overal binnen 60 m, dan stopt dit script.
+// Dal bij Fiesch: paden 302 en 304 van de officiële winterkaart, lijn uit OpenStreetMap. Urserental: ASTRA/SchweizMobil. Mattertal: Zermatt Tourismus (route-aanwijzing) en OpenStreetMap (lijn).
+// Eerst: python3 tools/hoogte-trein.py. Gebruik: node tools/treinpaden.js [map voor tussenbestanden]
+const { execFile } = require('child_process'), fs = require('fs'), path = require('path'), C = require('../docs/core.js'), VAK = require('./vakken.json');
+const data = path.join(__dirname, '../docs/data/'), bak = process.argv[2], wacht = ms => new Promise(r => setTimeout(r, ms));
+const haal = async (naam, ...a) => { const f = bak && path.join(bak, naam); if (f && fs.existsSync(f)) return fs.readFileSync(f, 'utf8'); const t = await new Promise((r, j) => execFile('curl', ['-sSf', '-m', '100', ...a], { maxBuffer: 3e8 }, (e, o) => e ? j(e) : r(o))); if (f) fs.writeFileSync(f, t); return t; };
+const osm = async (naam, q) => { for (let i = 0; i < 5; i++) { try { return JSON.parse(await haal(naam, '--data-urlencode', 'data=[out:json][timeout:90];' + q, 'https://overpass.osm.ch/api/interpreter')).elements; } catch (e) { const f = bak && path.join(bak, naam); if (f && fs.existsSync(f)) fs.unlinkSync(f); await wacht(5000); } } throw Error('OpenStreetMap antwoordt niet: ' + naam); };
+const r5 = p => [+(+p[0]).toFixed(5), +(+p[1]).toFixed(5)], geom = e => (e.geometry || []).filter(Boolean).map(p => r5([p.lat, p.lon]));
+
+const hb = fs.readFileSync(data + 'hoogte-trein.bin'), h0 = fs.readFileSync(data + 'hoogte.bin'), grof = b => b.buffer.slice(b.byteOffset, b.byteOffset + b.length);
+let off = 0; const vakken = VAK.map(([s, w, n, e]) => { const v = { s, w, dLat: .0005, dLon: .0007, rows: Math.round((n - s) / .0005) + 1, cols: Math.round((e - w) / .0007) + 1, off }; off += v.rows * v.cols * 2; return v; });
+const lagen = [C.terrain(grof(h0)), ...vakken.map(v => C.terrain(grof(hb.subarray(v.off, v.off + v.rows * v.cols * 2)), v))], ele = p => { for (const l of lagen) { const z = l(p); if (z != null) return z; } return null; };
+
+const ST = { Fiesch: [46.40628, 8.13419], Gluringen: null, Geschinen: null, Obergesteln: null, Lax: null, Blitzingen: null, 'Biel (Goms)': null, 'Reckingen VS': null, 'Münster VS': null, Ulrichen: null, Oberwald: null, Andermatt: null, Hospental: null, Realp: null, 'Täsch': null, Randa: null };
+const GOMS = 'https://www.goms.ch/tour/', ZM = 'https://zermatt.swiss/p/', SM = 'https://schweizmobil.ch/de/winterwandern/route-';
+const G = (id, naam, gpx, van, naar, tekst, url, extra = {}) => ({ id, naam, gpx, van, naar, tekst, url: GOMS + url, streek: 'goms', ...extra });
+const PLAN = [
+  G('vliegveld', 'Rondje vliegveld Münster', 100287612, 'Münster VS', 'Münster VS', 'Vlak en zonnig rondje. Begint en eindigt bij het station.', 'rundweg-muenster-flugplatz', { km: 2.8, up: 39, down: 39 }),
+  G('reckingenbiel', 'Reckingen – Gluringen – Biel', 100287608, 'Reckingen VS', 'Biel (Goms)', 'Aan de zonnige kant van het dal, van dorp naar dorp. In Gluringen kun je al op de trein stappen.', 'hangweg-oberwald-biel', { deel: true }),
+  G('ulrichenmuenster', 'Ulrichen – Geschinen – Münster', 100287608, 'Ulrichen', 'Münster VS', 'Door kleine bergdorpen, van station naar station. In Geschinen kun je al op de trein stappen.', 'hangweg-oberwald-biel', { deel: true }),
+  G('oberwaldulrichen', 'Oberwald – Obergesteln – Ulrichen', 100287608, 'Oberwald', 'Ulrichen', 'Boven in het dal, vlak naast de langlaufloipe. In Obergesteln kun je al op de trein stappen.', 'hangweg-oberwald-biel', { deel: true }),
+  G('ritzingen', 'Rondje Ritzinger kapel', 100287614, 'Biel (Goms)', 'Biel (Goms)', 'Kort rondje naar een kapel midden in het veld. Je loopt eerst van station Biel naar Ritzingen.', 'rundweg-ritzinger-feldkapelle', { rond: true }),
+  G('pischen', 'Rondje Pischenwald Oberwald', 100287610, 'Oberwald', 'Oberwald', 'Rustig rondje door een besneeuwd lariksbos. Je loopt eerst van het station door het dorp.', 'rundweg-pischenwald', { rond: true }),
+  G('stalen', 'Rondje Stalenkapel Reckingen', 100287613, 'Reckingen VS', 'Reckingen VS', 'Door het bos omhoog naar een oude kapel.', 'rundweg-stalenkapelle-reckingen', { km: 4.6, up: 163, down: 163, min: 150, tijdvast: true }),
+  G('chastebiel', 'Rondje Chastebiel Blitzingen', 100287615, 'Blitzingen', 'Blitzingen', 'Naar een heuvel met ver uitzicht. Flink klimmen.', 'rundweg-chastebiel', { km: 5.6, up: 221, down: 221, min: 120 }),
+  { id: 'laxfiesch', naam: 'Lax – Wiler – Fiesch', rel: 19650915, van: 'Lax', naar: 'Fiesch', streek: 'dal', nr: '304', tekst: 'Neem de trein naar Lax en loop terug naar Fiesch. Geen lift nodig. In Lax loopt de route om de sleebaan heen.' },
+  { id: 'kirchweg', naam: 'Fieschertal – Fiesch over de Kirchweg', rel: 19650958, via: [[46.4059, 8.1344], [46.4184, 8.141]], van: 'Fieschertal', naar: 'Fiesch', streek: 'dal', nr: '302', tekst: 'Neem de bus naar Fieschertal en loop terug langs de andere kant van het dal. Geen lift nodig.' },
+  { id: 'andermatthospental', naam: 'Andermatt – Hospental', astra: 'Urserntal-Weg', knip: ['Andermatt', 'Hospental'], van: 'Andermatt', naar: 'Hospental', streek: 'urseren', nr: '512', deel: true, url: SM + '512', tekst: 'Eerste stuk van de Urserntal-Weg, van station naar station.' },
+  { id: 'hospentalrealp', naam: 'Hospental – Realp', astra: 'Urserntal-Weg', knip: ['Hospental', 'Realp'], van: 'Hospental', naar: 'Realp', streek: 'urseren', nr: '512', deel: true, url: SM + '512', tekst: 'Tweede stuk van de Urserntal-Weg, van station naar station.' },
+  { id: 'reussenbiel', naam: 'Rondje Reussenbiel Andermatt', astra: 'Andermatt Reussenbiel via Mühlibach', van: 'Andermatt', naar: 'Andermatt', streek: 'urseren', url: 'https://www.andermatt.ch', tekst: 'Bijna vlak rondje vanuit Andermatt.' },
+  { id: 'taeschranda', naam: 'Täsch – Randa', mtk: '6e735483-57cb-4e53-9543-b6c5cad03824', van: 'Täsch', naar: 'Randa', streek: 'mattertal', nr: '131', status: 1, km: 4.2, up: 17, down: 45, min: 70, url: ZM + 'taesch-randa-nr-131-01tVj000005Ew9SIAS', tekst: 'Vlak door het dal, van station naar station.' },
+  // Rondje Täsch (132) en Panoramaweg (130) passen niet op de wegen in OpenStreetMap: die staan als link in de app.
+  // Rundweg Zermatt (835) staat er bewust niet bij: ruim 400 m loopt over de Moosstrasse, waar ook skiërs afdalen.
+];
+
+/* ---------- een net van gewone wegen, en daarover de officiële lijn volgen ---------- */
+function wegnet(ways) { const m = new Map(), z = (a, b) => { const k = C.key(a); if (!m.has(k)) m.set(k, { p: a, n: [] }); m.get(k).n.push([C.key(b), C.dist(a, b)]); }; for (const c of ways) for (let i = 1; i < c.length; i++) if (C.key(c[i]) !== C.key(c[i - 1])) { z(c[i - 1], c[i]); z(c[i], c[i - 1]); } return m; }
+const dichtste = (net, p, f = () => true) => { let b = null; for (const [k, v] of net) if (Math.abs(v.p[0] - p[0]) < .006 && f(v.p)) { const d = C.dist(v.p, p); if (!b || d < b.d) b = { k, d }; } return b; };
+function pad(net, a, b, ver) { // kortste weg, met een straf voor afstand tot de lijn(en) die we volgen
+  const k = new Map([[a, 0]]), u = new Map(), klaar = new Set(), Q = [[0, a]]; while (Q.length) { let j = 0; for (let i = 1; i < Q.length; i++) if (Q[i][0] < Q[j][0]) j = i; const [c, n] = Q.splice(j, 1)[0]; if (klaar.has(n)) continue; klaar.add(n); if (n === b) break; for (const [m, w] of net.get(n).n) { const x = c + w * (1 + ver(net.get(m).p)); if (x < (k.get(m) ?? Infinity)) { k.set(m, x); u.set(m, n); Q.push([x, m]); } } }
+  if (!k.has(b)) return null; const o = [b]; while (o[0] !== a) o.unshift(u.get(o[0])); return o.map(q => net.get(q).p);
+}
+const tot = (lijnen, max = 1e9) => { const s = lijnen.flatMap(l => l.slice(1).map((q, i) => [l[i], q])), M = new Map(); return p => { const k = C.key(p); if (M.has(k)) return M.get(k); let d = max; for (const [a, b] of s) if (Math.min(Math.abs(a[0] - p[0]), Math.abs(b[0] - p[0])) < .004 && Math.min(Math.abs(a[1] - p[1]), Math.abs(b[1] - p[1])) < .006) d = Math.min(d, C.project(p, a, b).d); M.set(k, d); return d; }; };
+const sprong = z => { const o = z.slice(); for (let i = 1; i < o.length - 1;) { if (C.key(o[i - 1]) === C.key(o[i + 1])) { let k = 1, m = 0; while (i - k >= 0 && i + k < o.length && C.key(o[i - k]) === C.key(o[i + k])) { m += C.dist(o[i - k], o[i - k + 1]); k++; } if (m < 110) { o.splice(i - k + 1, 2 * k - 2); i = Math.max(1, i - k); continue; } } i++; } return o; };
+function volg(net, l) { const M = C.length(l), d = tot([l], 400), ver = p => (d(p) / 12) ** 2, n = Math.max(4, Math.round(M / 150)), ks = [...Array(n + 1).keys()].map(i => { const k = dichtste(net, C.at(l, M * i / n), p => d(p) < 60); return k && (k.d < 15 || !i || i === n) ? k : null; }).filter(Boolean); if (ks.length < 3) return null; // alleen houvast waar de weg echt op de lijn ligt
+  let o = [net.get(ks[0].k).p]; for (let i = 1; i < ks.length; i++) if (ks[i].k !== ks[i - 1].k) { const s = pad(net, ks[i - 1].k, ks[i].k, ver); if (!s) return null; o.push(...s.slice(1)); } return sprong(o); }
+const metStation = (net, c, st, begin) => { if (C.dist(begin ? c[0] : c[c.length - 1], st) < 40) return c; const s = pad(net, dichtste(net, st).k, dichtste(net, begin ? c[0] : c[c.length - 1]).k, () => 0); if (!s || C.length(s) > 1100) throw Error('geen weg naar het station'); return sprong(begin ? [...s, ...c.slice(1)] : [...c, ...s.reverse().slice(1)]); };
+
+/* Hoogteprofiel van swisstopo (in Zwitserse coördinaten): nauwkeuriger dan het raster in de app. */
+const lv95 = ([a, b]) => { const f = (a * 3600 - 169028.66) / 1e4, l = (b * 3600 - 26782.5) / 1e4; return [2600072.37 + 211455.93 * l - 10938.51 * l * f - .36 * l * f * f - 44.54 * l ** 3, 1200147.07 + 308807.95 * f + 3745.25 * l * l + 76.63 * f * f - 194.56 * l * l * f + 119.79 * f ** 3].map(x => +x.toFixed(1)); };
+async function profiel(id, c) { const n = Math.round(C.length(c) / 25), q = JSON.parse(await haal('prof-' + id + '-' + Math.round(C.length(c)) + '.json', '-X', 'POST', '--data-urlencode', 'geom=' + JSON.stringify({ type: 'LineString', coordinates: c.map(lv95) }), '-d', 'sr=2056&nb_points=' + n + '&smart_filling=false', 'https://api3.geo.admin.ch/rest/services/profile.json')); let up = 0, down = 0, z = null; for (const x of q) { const e = x.alts.DTM2 ?? x.alts.COMB; if (z == null) z = e; if (e - z > 3) { up += e - z; z = e; } else if (z - e > 3) { down += z - e; z = e; } } return [up, down].map(v => Math.round(v / 5) * 5); }
+
+(async () => {
+  await Promise.all(Object.keys(ST).filter(n => !ST[n]).map(async n => { const s = JSON.parse(await haal('st-' + n + '.json', 'https://transport.opendata.ch/v1/locations?type=station&query=' + encodeURIComponent(n))).stations[0]; if (s.name !== n) throw Error('station ' + n + ' → ' + s.name); ST[n] = r5([s.coordinate.x, s.coordinate.y]); }));
+  ST.Fieschertal = [46.42435, 8.1431];
+  const B = '7.70,45.98,8.62,46.66', astra = JSON.parse(await haal('astra.json', 'https://api3.geo.admin.ch/rest/services/api/MapServer/identify?geometry=' + B + '&geometryType=esriGeometryEnvelope&layers=all:ch.astra.winterwanderwege&mapExtent=' + B + '&imageDisplay=1000,1000,96&tolerance=0&sr=4326&geometryFormat=geojson&returnGeometry=true&lang=de&limit=200')).results;
+  const gpx = {}; await Promise.all([...new Set(PLAN.map(p => p.gpx).filter(Boolean))].map(async g => { gpx[g] = [...(await haal(g + '.gpx', 'https://www.goms.ch/?ndsajax=destination-data-proxy&template=gpx&limit=1&mkt=de&q=globalid%3At_' + g + '&elevations=true&times=true&no_cache=1')).matchAll(/lat="([\d.]+)" lon="([\d.]+)"/g)].map(m => [+m[1], +m[2]]); if (gpx[g].length < 20) throw Error('gpx ' + g); }));
+  for (const P of PLAN) if (P.mtk) { P.gpx = P.mtk; gpx[P.mtk] = [...(await haal(P.mtk + '.gpx', 'https://maptoolkit.net/export/toubiz_routes/production_' + P.mtk + '.gpx')).matchAll(/<trkpt lat="([\d.]+)" lon="([\d.]+)"/g)].map(m => [+m[1], +m[2]]); if (gpx[P.mtk].length < 20) throw Error('gpx ' + P.id); }
+  const HW = {}; for (const [n, b] of Object.entries({ goms1: '(46.435,8.18,46.475,8.25)', goms2: '(46.465,8.23,46.515,8.32)', goms3: '(46.505,8.30,46.550,8.375)', dal: '(46.380,8.105,46.430,8.155)', urseren: '(46.59,8.49,46.645,8.60)', mattertal: '(46.06,7.767,46.107,7.798)' })) HW[n] = await osm('hw-' + n + '.json', 'way[highway]' + b + ';out geom;');
+  const hike = (await osm('hike.json', '(way["piste:type"="hike"](46.43,8.18,46.55,8.375);rel["piste:type"="hike"](46.43,8.18,46.55,8.375););out geom;')).flatMap(e => e.type === 'way' ? [geom(e)] : e.members.filter(m => m.geometry).map(geom));
+  const wegen = (...n) => n.flatMap(k => HW[k]).filter(e => !/^(motorway|trunk)/.test(e.tags.highway) && !/^(no|private)$/.test(e.tags.foot || '')).map(geom), NET = { goms: wegnet(wegen('goms1', 'goms2', 'goms3').concat(hike)), dal: wegnet(wegen('dal')), urseren: wegnet(wegen('urseren')), mattertal: wegnet(wegen('mattertal')) };
+  const rels = await osm('rel.json', 'rel(id:' + PLAN.map(p => p.rel).filter(Boolean).join() + ');out geom;'), BB = ['(46.38,8.105,46.545,8.375)', '(46.59,8.49,46.645,8.60)', '(46.06,7.767,46.107,7.798)'];
+  const ski = await osm('ski2.json', '(' + BB.map(b => 'way["piste:type"~"downhill|connection|sled|nordic"]' + b + ';rel["piste:type"~"sled|nordic"]' + b + ';').join('') + ');out geom;'), poi = await osm('poi2.json', '(' + BB.map(b => 'nwr["amenity"~"^(bench|toilets|restaurant|cafe)$"]' + b + ';').join('') + ');out center;');
+  const soort = r => ski.filter(e => r.test(e.tags['piste:type'])).flatMap(e => e.type === 'way' ? [geom(e)] : (e.members || []).filter(m => m.geometry).map(geom)).filter(c => c.length > 1), afdaling = soort(/downhill|connection|sled/), loipe = soort(/nordic/), bijA = tot(afdaling, 99), bijL = tot(loipe, 99);
+
+  const paden = [];
+  for (const P of PLAN) {
+    const net = NET[P.streek], van = ST[P.van], naar = ST[P.naar]; let c, off;
+    if (P.gpx) {
+      off = gpx[P.gpx]; if (P.deel) { const i = C.nearestOn(van, off).m, j = C.nearestOn(naar, off).m; off = [...Array(Math.ceil((j - i) / 20)).keys()].map(k => C.at(off, i + k * 20)).concat([C.at(off, j)]); }
+      c = volg(net, off); if (!c) throw Error(P.id + ': geen route'); const d = tot([c], 999), e = tot([off], 999), a = off.map(d).sort((x, y) => x - y), b = c.map(e), mx = Math.max(a[a.length - 1], ...b); console.log(P.id.padEnd(18), 'officieel', Math.round(C.length(off)), 'OSM', Math.round(C.length(c)), 'mediaan', Math.round(a[a.length >> 1]), '95%', Math.round(a[a.length * .95 | 0]), 'max', Math.round(mx)); if (mx > 75) throw Error(P.id + ' wijkt te veel af: ' + off.filter(p => d(p) > 75).slice(0, 3).concat(c.filter(p => e(p) > 75).slice(0, 4)).join(' | '));
+    } else if (P.rel) {
+      const r = rels.find(x => x.id === P.rel), l = r.members.filter(m => m.geometry).map(geom), d = tot(l, 400), ver = p => Math.min((d(p) / 12) ** 2, 6) + (bijA(p) < 10 ? 15 : 0), pt = [van, ...(P.via ? P.via.slice().reverse() : []), naar].map(q => dichtste(net, q).k);
+      c = [net.get(pt[0]).p]; for (let i = 1; i < pt.length; i++) if (pt[i] !== pt[i - 1]) c.push(...pad(net, pt[i - 1], pt[i], ver).slice(1)); c = sprong(c); let bui = 0; for (let x = 0; x < C.length(c); x += 10) if (d(C.at(c, x)) > 12) bui += 10; console.log(P.id.padEnd(18), Math.round(C.length(c)), 'm, buiten het bewegwijzerde pad (straten naar het station e.d.):', bui);
+    } else {
+      const x = astra.filter(r => r.properties.namer === P.astra); if (x.length !== 1) throw Error('niet gevonden: ' + P.astra); c = x[0].geometry.coordinates.flat().map(q => r5([q[1], q[0]])); const q = x[0].properties;
+      if (P.knip) { const [i, j] = P.knip.map(s => C.nearestOn(ST[s], c)); if (j.m <= i.m) c.reverse(); const [a, b] = P.knip.map(s => C.nearestOn(ST[s], c)); console.log(P.id, 'station ligt', Math.round(a.d), 'en', Math.round(b.d), 'm van het pad'); c = [r5(a.p), ...c.slice(a.i, b.i), r5(b.p)]; } else Object.assign(P, { km: +q.laenger, up: +q.hoeheaufr, down: +q.hoeheabr, min: +q.zeitstzir });
+    }
+    c = metStation(net, metStation(net, c, van, true), naar, false).filter((p, i, a) => !i || C.key(p) !== C.key(a[i - 1]));
+    const [up, down] = await profiel(P.id, c), M = C.length(c), lang = M > (P.km || 99) * 1040; // langer dan de bron: het stuk van en naar het station telt mee
+    const t = { id: P.id, naam: P.naam, c, km: P.km && !lang ? P.km : +(M / 1000).toFixed(1), up: Math.max(up, P.up || 0), down: Math.max(down, P.down || 0), min: P.min ? Math.round(P.min * (lang ? M / 1000 / P.km : 1)) : null, nr: P.nr || '', van: P.van, naar: P.naar === 'Fiesch' ? 'fiesch' : P.naar, streek: P.streek, tekst: P.tekst, url: P.url || null, langs: [], piste: [], loipe: 0, ...(P.status ? { status: P.id } : {}) };
+    console.log('   omhoog/omlaag: swisstopo', up, down, '| bron', P.up, P.down, '| raster', ...C.hoogte(c, ele));
+    let cur = null; for (let x = 0; x <= M; x += 10) { const p = C.at(c, x); if (bijA(p) < 10) { if (cur && x - cur[1] <= 40) cur[1] = x; else t.piste.push(cur = [x, x]); } if (bijL(p) < 10) t.loipe += 10; }
+    paden.push(t);
+  }
+  const SOORT = { bench: 'bank', toilets: 'wc', restaurant: 'eten', cafe: 'eten' }, MAX = { bank: 40, wc: 150, eten: 100 }, bij = tot(paden.map(p => p.c), 999);
+  const plekken = poi.filter(e => !/^(no|private)$/.test(e.tags.access || '') && (/bench|toilets/.test(e.tags.amenity) || e.tags.name)).map(e => { const t = e.tags, tel = t.phone || t['contact:phone']; return { s: SOORT[t.amenity], p: r5(e.center ? [e.center.lat, e.center.lon] : [e.lat, e.lon]), ...(t.name && t.amenity !== 'toilets' ? { n: t.name } : {}), ...(tel ? { tel: tel.split(';')[0].trim() } : {}), ...(t.wheelchair === 'yes' ? { rolstoel: 1 } : {}) }; }).filter(x => bij(x.p) < MAX[x.s]);
+  for (const t of paden) { const m = C.length(t.c), pt = []; for (let x = 0; x <= m; x += 10) pt.push(C.at(t.c, x)); plekken.forEach((k, i) => { let b = null; pt.forEach((p, j) => { const d = C.dist(p, k.p); if (d < MAX[k.s] + 5) { if (!b || d < b[0]) b = [d, j]; } else if (b && j - b[1] > 25) { t.langs.push([b[1] * 10, i]); b = null; } }); if (b) t.langs.push([b[1] * 10, i]); }); t.langs.sort((a, z) => a[0] - z[0]); }
+  const vlak = afdaling.filter(l => l.some(p => bij(p) < 600));
+  fs.writeFileSync(data + 'trein.json', JSON.stringify({ at: new Date().toISOString().slice(0, 10), vakken, stations: ST, paden, plekken, pistes: vlak }));
+  for (const t of paden) console.log(t.id.padEnd(18), t.km, 'km', Math.round(C.length(t.c)), 'm op', t.up, 'neer', t.down, C.zwaarte(t), 'piste', JSON.stringify(t.piste), 'loipe', t.loipe, 'langs', t.langs.length);
+  console.log(fs.statSync(data + 'trein.json').size);
+})().catch(e => { console.error(e); process.exit(1); });

@@ -48,3 +48,18 @@ test('voortgang op een heen-en-terugweg springt niet', () => { const l = [[46.4,
 test('piste-waarschuwing: elk pad dat een piste raakt, heeft er een', () => { for (const t of D.paden) for (let m = 0; m < C.length(t.c); m += 20) { const p = C.at(t.c, m); if (D.pistes.some(c => C.nearestOn(p, c).d < 4)) eq.ok(t.piste.some(q => m > q[0] - 40 && m < q[1] + 40), t.id + ' bij ' + m); } });
 test('treintijden: vertraging, uitval en leeg antwoord', () => { const j = { connections: [{ from: { departure: '2027-01-15T10:00:00+0100', delay: 4, platform: '2' }, to: { arrival: '2027-01-15T10:20:00+0100' }, transfers: 0, sections: [{ journey: { category: 'R', number: '43', to: 'Visp', cancelled: true } }] }] }, r = C.ritten(j)[0]; eq.equal(r.laat, 4); eq.equal(r.uitval, true); eq.equal(r.richting, 'Visp'); eq.deepEqual(C.ritten(null), []); });
 test('namen botsen niet met de ski-app', () => { const sw = fs.readFileSync(R + 'sw.js', 'utf8'), app = fs.readFileSync(R + 'app.js', 'utf8'); eq.ok(/VERSIE = 'wandel-\d+'/.test(sw)); eq.ok(!/localStorage\.\w+\('ak/.test(app)); for (const f of sw.match(/const APP = \[([^\]]+)/)[1].match(/'[^']+'/g)) eq.ok(fs.existsSync(R + f.slice(1, -1)), f); });
+
+test('treinwandelingen: van station tot station, zonder gaten en niet over een piste', () => {
+  const T = require('../docs/data/trein.json'), b = fs.readFileSync(__dirname + '/../docs/data/hoogte-trein.bin'); const st = n => T.stations[n === 'fiesch' ? 'Fiesch' : n];
+  eq.ok(T.paden.length >= 12);
+  for (const t of T.paden) {
+    eq.ok(C.dist(t.c[0], st(t.van)) < 60, t.id + ' begin'); eq.ok(C.dist(t.c[t.c.length - 1], st(t.naar)) < 60, t.id + ' eind');
+    for (let i = 1; i < t.c.length; i++) eq.ok(C.dist(t.c[i - 1], t.c[i]) < 600, t.id + ' gat'); eq.ok(Math.abs(C.length(t.c) / 1000 - t.km) < .5, t.id + ' lengte');
+    eq.ok(t.piste.reduce((a, x) => a + x[1] - x[0] + 10, 0) <= 150, t.id + ' piste'); eq.ok(t.langs.every(([, i]) => T.plekken[i]), t.id + ' langs');
+  }
+  eq.equal(T.vakken.reduce((a, v) => a + v.rows * v.cols * 2, 0), b.length);
+});
+test('status van de paden bij Täsch', () => {
+  const { zermatt } = require('../tools/status.js'), p = s => 'x,"Täsch-Randa (n° 131)","Täsch-Randa (Nr. 131)","Täsch-Randa (No. 131)","' + s + '","false","Rondje (No. 132)","Geschlossen"';
+  eq.equal(zermatt(p('Geöffnet'), 131), 'open'); eq.equal(zermatt(p('Geschlossen'), 131), 'dicht'); eq.equal(zermatt(p('Unbekannt'), 131), ''); eq.equal(zermatt('', 131), '');
+});

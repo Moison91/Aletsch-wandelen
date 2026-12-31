@@ -16,8 +16,12 @@ function lees(html) {
   stuk.forEach((r, i) => { for (const [id, re] of Object.entries(NAMEN)) if (re.test(plat(r))) { const w = (stuk[i + 1] || '').toLowerCase(); paden[id] = w === 'offen' ? 'open' : /^(geschlossen|ausser betrieb|in vorbereitung)$/.test(w) ? 'dicht' : ''; } });
   if (Object.keys(paden).length < 4) throw Error('te weinig paden herkend: ' + JSON.stringify(stuk)); return paden;
 }
-module.exports = { lees, liften };
+/* Paden bij Täsch (trein R42): de pagina van Zermatt Tourismus zegt Geöffnet of Geschlossen. Iets anders of geen antwoord: niet melden. */
+const ZERMATT = { taeschranda: ['taesch-randa-nr-131-01tVj000005Ew9SIAS', 131], taeschrond: ['rundwanderung-taesch-nr-132-01tVj000005EwNpIAK', 132], taeschpanorama: ['panoramaweg-taesch-nr-130-01tVj000005EufJIAS', 130] };
+const zermatt = (html, nr) => { const u = new Set([...html.matchAll(/"[^"]*\((?:Nr|No|n)[.°] ?(\d+)\)","(Geöffnet|Geschlossen)"/g)].filter(m => +m[1] === nr).map(m => m[2])); return u.size !== 1 ? '' : u.has('Geöffnet') ? 'open' : 'dicht'; };
+module.exports = { lees, liften, zermatt };
 if (require.main === module) {
   const [uit, bestand] = process.argv.slice(2), html = bestand ? fs.readFileSync(bestand, 'utf8') : execFileSync('curl', ['-sSfL', '-m', '40', '--retry', '2', URL], { maxBuffer: 5e7, encoding: 'utf8' });
-  const s = { at: Date.now(), bron: URL, paden: lees(html), liften: liften(html) }; fs.writeFileSync(uit, JSON.stringify(s)); console.log(s);
+  const extra = {}; if (!bestand) for (const [id, [u, nr]] of Object.entries(ZERMATT)) try { const w = zermatt(execFileSync('curl', ['-sSfL', '-m', '30', '--retry', '1', 'https://zermatt.swiss/p/' + u], { maxBuffer: 5e7, encoding: 'utf8' }), nr); if (w) extra[id] = w; } catch (e) { console.log('geen status voor', id); }
+  const s = { at: Date.now(), bron: URL, paden: { ...lees(html), ...extra }, liften: liften(html) }; fs.writeFileSync(uit, JSON.stringify(s)); console.log(s);
 }

@@ -24,3 +24,13 @@ Winterwandelpaden: ASTRA, SchweizMobil en kanton Wallis via geo.admin.ch (31-10-
 - `.github/workflows/status.yml` haalt in de winter elk half uur de padstatus op en zet die op de tak `status`. Lukt dat niet, dan zegt de app “niet bekend”.
 - Tests: `TZ=Europe/Zurich node --test test/core.test.js`.
 - Deze app deelt het webadres met de ski-app Aletsch Kompas. Namen voor opslag en offline-bestanden beginnen hier altijd met `wandel-`.
+
+## Wandelen met de trein (R42 en R43) en in het dal
+
+`node tools/treinpaden.js` maakt `docs/data/trein.json`, daarna `node tools/straten.js` voor de straten rond de stations. Hoogtes: `python3 tools/hoogte-trein.py` (vakken in `tools/vakken.json`).
+
+- **Goms** en **Täsch**: de officiële route wijst aan welke wegen het zijn, de lijn zelf komt uit OpenStreetMap. Wijkt die ergens meer dan 75 m af, dan stopt het script. Paden die niet passen staan als link in de app.
+- **Andermatt**: ASTRA/SchweizMobil.
+- **Dal bij Fiesch**: paden 302 en 304 van de officiële winterkaart, lijn uit OpenStreetMap.
+- Open of dicht is alleen bekend voor Täsch (Zermatt Tourismus). Voor Goms, Andermatt en het dal zegt de app eerlijk dat het niet bekend is.
+- Rundweg Zermatt (835) ontbreekt bewust: ruim 400 m loopt over een straat waar ook skiërs afdalen.

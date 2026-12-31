@@ -60,13 +60,13 @@ async function open(el, o) {
   const line = (id, src, paint, filter) => ({ id, type: 'line', source: src, ...(filter ? { filter } : {}), layout: { 'line-cap': 'round', 'line-join': 'round' }, paint });
   const icon = (id, src, extra) => ({ id, type: 'symbol', source: src, layout: { 'icon-image': ['get', 'i'], 'icon-padding': 6, ...extra } });
   const map = new maplibregl.Map({
-    container: el, center: [8.073, 46.402], zoom: 12.3, pitch: 62, bearing: -28, minZoom: 10.2, maxZoom: 16.5, maxPitch: 78, attributionControl: false, pixelRatio: Math.min(2, devicePixelRatio || 1), maxBounds: [[7.70, 46.05], [8.46, 46.70]],
+    container: el, center: [8.073, 46.402], zoom: 12.3, pitch: 62, bearing: -28, minZoom: 10.2, maxZoom: 16.5, maxPitch: 78, attributionControl: false, pixelRatio: Math.min(2, devicePixelRatio || 1), maxBounds: [[7.55, 45.95], [8.75, 46.75]],
     style: {
       version: 8,
       sources: {
         dem: { type: 'raster-dem', tiles: ['relief://{z}/{x}/{y}'], tileSize: 256, encoding: 'terrarium', minzoom: 8, maxzoom: 13 },
         dem2: { type: 'raster-dem', tiles: ['relief://{z}/{x}/{y}'], tileSize: 256, encoding: 'terrarium', minzoom: 8, maxzoom: 13 },
-        kaart: { type: 'raster', tiles: [o.winter], tileSize: 256, minzoom: 10, maxzoom: 16 }, foto: { type: 'raster', tiles: [o.foto], tileSize: 256, minzoom: 10, maxzoom: 17 },
+        kaart: { type: 'raster', tiles: [o.winter], tileSize: 256, minzoom: 10, maxzoom: 16 }, kaartG: { type: 'raster', tiles: [o.winter], tileSize: 256, minzoom: 12, maxzoom: 16, bounds: [8.196, 46.42, 8.35, 46.5588] }, kaartO: { type: 'raster', tiles: [o.winter], tileSize: 256, minzoom: 9, maxzoom: 16, bounds: [8.3497, 46.40, 8.75, 46.75] }, kaartW: { type: 'raster', tiles: [o.winter], tileSize: 256, minzoom: 9, maxzoom: 16, bounds: [7.55, 45.95, 8.0, 46.255] }, foto: { type: 'raster', tiles: [o.foto], tileSize: 256, minzoom: 10, maxzoom: 17 },
         land: { type: 'image', url: o.land[0][0], coordinates: corners(o.land[0][1]) }, land2: { type: 'image', url: o.land[1][0], coordinates: corners(o.land[1][1]) }, huizen: { type: 'geojson', data: none },
         shade: { type: 'image', url: CLEAR, coordinates: coords }, steil: { type: 'raster', tiles: [o.steil], tileSize: 256, minzoom: 10, maxzoom: 17 }, weg: { type: 'geojson', data: none }, ring: { type: 'geojson', data: none }, pist: { type: 'geojson', data: none }, piste: { type: 'geojson', data: none }, poi: { type: 'geojson', data: none }, lift: { type: 'geojson', data: none }, route: { type: 'geojson', data: none }, track: { type: 'geojson', data: none }, pins: { type: 'geojson', data: none }, names: { type: 'geojson', data: none },
       },
@@ -74,7 +74,7 @@ async function open(el, o) {
       sky: { 'sky-color': '#4f97d8', 'horizon-color': '#dcebf7', 'fog-color': '#dfeaf4', 'sky-horizon-blend': .7, 'horizon-fog-blend': .6, 'fog-ground-blend': .75 },
       layers: [
         { id: 'grond', type: 'background', paint: { 'background-color': '#f7fafd' } },
-raster('land', true), raster('land2', true),
+raster('land', true), raster('land2', true), raster('kaartO', true), raster('kaartW', true), { ...raster('kaartG', true), minzoom: 12 }, // buiten het skigebied is onze eigen kaart te grof
         raster('kaart', false), raster('foto', false),
         { id: 'reliëf', type: 'hillshade', source: 'dem2', paint: { 'hillshade-exaggeration': .12, 'hillshade-shadow-color': '#3f6590', 'hillshade-highlight-color': '#ffffff', 'hillshade-accent-color': '#7d9fc4', 'hillshade-illumination-direction': 200, 'hillshade-illumination-anchor': 'map' } },
         { id: 'shade', type: 'raster', source: 'shade', layout: { visibility: 'none' }, paint: { 'raster-fade-duration': 0, 'raster-resampling': 'linear' } },
