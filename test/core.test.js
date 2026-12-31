@@ -1,5 +1,5 @@
 const test = require('node:test'), eq = require('assert').strict, fs = require('fs'), path = require('path');
-const C = require('../docs/core.js'), { lees } = require('../tools/status.js'), R = path.join(__dirname, '../docs/');
+const C = require('../docs/core.js'), { lees, liften } = require('../tools/status.js'), R = path.join(__dirname, '../docs/');
 const D = JSON.parse(fs.readFileSync(R + 'data/wandel.json')), b = fs.readFileSync(R + 'data/hoogte.bin'), ele = C.terrain(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)); for (const t of D.paden) t.dek = C.dekking(t.c, D.trajecten);
 const G = C.net(D.paden, ele), P = id => D.paden.find(t => t.id === id), alles = w => Object.fromEntries(D.trajecten.map(t => [t.id, w])), nu = Date.UTC(2027, 0, 15, 11);
 const NIET = /riederfurka|blausee|schönbiel|schonbiel|flesch|talegga|heimatt/i;
@@ -12,6 +12,10 @@ test('statusbericht: echte pagina, dicht, en een veranderde pagina', () => {
   const h = fs.readFileSync(path.join(__dirname, 'statusbericht.html'), 'utf8'), s = lees(h); eq.equal(Object.keys(s).length, 7); eq.ok(Object.values(s).every(x => x === 'open'));
   const kort = w => '<h2>Top Winterwanderungen</h2>' + ['Moosfluh – Hohfluh', 'Hohfluh – Riederfurka', 'Riederalp - Bettmeralp (Aletschpromenade)', 'Fiescheralp – Bättmerhitta (Herrenweg)'].map(n => '<p>' + n + '</p><p>' + w + '</p>').join('') + '<h2>Alle Winterwanderrouten</h2>';
   eq.ok(Object.values(lees(kort('geschlossen'))).every(x => x === 'dicht')); eq.ok(Object.values(lees(kort('teilweise offen'))).every(x => x === '')); eq.throws(() => lees('<h1>Onderhoud</h1>'));
+});
+test('statusbericht: liften, met en zonder tijden, en onbekend', () => {
+  const h = fs.readFileSync(path.join(__dirname, 'statusbericht.html'), 'utf8'), s = liften(h); eq.equal(Object.keys(s).length, 12); eq.equal(s.riedmoerel, 'open'); eq.equal(s.moosfluh, 'open'); eq.equal(s.bettmerhorn, 'dicht'); eq.equal(s.eggishorn, 'dicht'); eq.equal(s.fiescheralp, 'open');
+  eq.deepEqual(liften('<p>Anlagen-Status</p><p>Fiesch – Fiescheralp</p><p>unbekannt</p><p>Skipisten</p>'), {}); eq.deepEqual(liften('<p>niets</p>'), {});
 });
 test('makkelijk is echt makkelijk', () => { for (const t of D.paden) if (C.zwaarte(t) === 'makkelijk') { eq.ok(t.up <= 100 && t.km <= 6 && t.down <= 200, t.id); eq.ok(C.length(t.c) / 1000 < t.km * 1.15, t.id); } eq.equal(C.zwaarte(P('greich')), 'middel'); for (const id of ['oberried', 'domo', 'moosfluh', 'chueestall']) eq.equal(C.zwaarte(P(id)), 'zwaar'); });
 test('rustige tijd is altijd langer dan de officiële', () => { for (const t of D.paden) if (t.min) eq.ok(C.duur(t) >= t.min * 90); });

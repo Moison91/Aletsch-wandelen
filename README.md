@@ -4,7 +4,7 @@ Winterwandelen in de Aletsch Arena voor wie rustig aan wil doen. Grote letters, 
 
 App: https://moison91.github.io/Aletsch-wandelen/
 
-Open de link in Safari, tik op het vierkantje met de pijl omhoog en kies “Zet op beginscherm”. Open de app daar één keer op wifi. Daarna werken de paden, de kaart en “Ik ben moe” ook zonder bereik.
+Open de link in Safari, tik op het vierkantje met de pijl omhoog en kies “Zet op beginscherm”. Op Android: open de link in Chrome, tik op de drie puntjes en kies “Toevoegen aan startscherm” of “App installeren”. Open de app daar één keer op wifi. Daarna werken de paden, de kaart en “Ik ben moe” ook zonder bereik.
 
 ## Wat de app wel en niet weet
 
@@ -15,7 +15,7 @@ Open de link in Safari, tik op het vierkantje met de pijl omhoog en kies “Zet 
 
 ## Bronnen
 
-Winterwandelpaden: ASTRA, SchweizMobil en kanton Wallis via geo.admin.ch (31-10-2026, zonder garantie). Bankjes, wc’s, eten, liften en pistes: © OpenStreetMap-bijdragers (ODbL). Kaart: swisstopo. Hoogte: Mapzen terrain tiles. Status van paden: aletscharena.ch. Liften: LiftRadar. Treinen: transport.opendata.ch. Weer: Open-Meteo en MeteoSchweiz.
+Winterwandelpaden: ASTRA, SchweizMobil en kanton Wallis via geo.admin.ch (31-10-2026, zonder garantie). Bankjes, wc’s, eten, liften en pistes: © OpenStreetMap-bijdragers (ODbL). Kaart: swisstopo. Hoogte: Mapzen terrain tiles. Status van paden en liften: aletscharena.ch, met LiftRadar als reserve. Treinen: transport.opendata.ch. Weer: Open-Meteo en MeteoSchweiz.
 
 ## Onderhoud
 
