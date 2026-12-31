@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Aletsch Wandelen</title>
+<meta name="description" content="Winterwandelen in de Aletsch Arena: paden, liften, treinen, weer en de makkelijkste weg terug.">
+<meta name="theme-color" content="#ffffff">
+<meta name="format-detection" content="telephone=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Wandelen">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="map3"></div>
+<div id="top">
+  <div id="nav" hidden aria-live="polite"></div>
+  <div id="alert" hidden role="status"></div>
+</div>
+<div id="tools">
+  <button id="noord" type="button" hidden aria-label="Noorden boven"></button>
+  <button id="d3" type="button" aria-label="3D-kaart aan of uit" aria-pressed="false">3D</button>
+  <button id="layers" type="button" aria-label="Uitleg bij de kaart"></button>
+  <button id="gps" type="button" aria-label="Waar ben ik?"></button>
+</div>
+<section id="sheet" aria-label="Paneel"><button id="fold" type="button"></button><div id="body"></div></section>
+<nav id="tabs"></nav>
+<script src="core.js"></script>
+<script src="drie.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,22 @@
+name: Padstatus ophalen
+# Haalt in het winterseizoen overdag de open/dicht-meldingen op en zet ze op de tak "status". De app leest ze daar.
+on:
+  schedule:
+    - cron: '7,37 5-16 * 1-4,12 *'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: status
+jobs:
+  status:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: node tools/status.js "$RUNNER_TEMP/status.json"
+      - name: Opslaan zonder geschiedenis
+        run: |
+          mkdir "$RUNNER_TEMP/tak" && cd "$RUNNER_TEMP/tak" && cp ../status.json . && git init -qb status
+          git config user.name github-actions && git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          git add . && git commit -qm "Stand $(date -u +%FT%H:%MZ)"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" status

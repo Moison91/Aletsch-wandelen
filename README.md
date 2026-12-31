@@ -1,0 +1,26 @@
+# Aletsch Wandelen
+
+Winterwandelen in de Aletsch Arena voor wie rustig aan wil doen. Grote letters, vier knoppen: **Wandelen**, **Trein & lift**, **Ik ben moe** en **SOS**.
+
+App: https://moison91.github.io/Aletsch-wandelen/
+
+Open de link in Safari, tik op het vierkantje met de pijl omhoog en kies “Zet op beginscherm”. Open de app daar één keer op wifi. Daarna werken de paden, de kaart en “Ik ben moe” ook zonder bereik.
+
+## Wat de app wel en niet weet
+
+- Alleen officiële winterwandelpaden. Waar een pad een piste raakt of kruist, waarschuwt de app.
+- Open of dicht komt uit het statusbericht van de Aletsch Arena. Dat noemt maar zeven trajecten. Van de rest zegt de app eerlijk “niet bekend”. Een melding ouder dan vier uur telt niet meer mee.
+- Alleen liften waar je te voet in mag, met de laatste rit volgens de dienstregeling van winter 2026/27. Na 3 april 2027 toont de app geen laatste rit meer.
+- Borden en mensen ter plaatse gaan altijd voor.
+
+## Bronnen
+
+Winterwandelpaden: ASTRA, SchweizMobil en kanton Wallis via geo.admin.ch (31-10-2026, zonder garantie). Bankjes, wc’s, eten, liften en pistes: © OpenStreetMap-bijdragers (ODbL). Kaart: swisstopo. Hoogte: Mapzen terrain tiles. Status van paden: aletscharena.ch. Liften: LiftRadar. Treinen: transport.opendata.ch. Weer: Open-Meteo en MeteoSchweiz.
+
+## Onderhoud
+
+- `docs/` is de hele app, zonder bouwstap. Verhoog `VERSIE` in `docs/sw.js` bij elke wijziging.
+- `node tools/gegevens.js` haalt paden, liften en plekken opnieuw op.
+- `.github/workflows/status.yml` haalt in de winter elk half uur de padstatus op en zet die op de tak `status`. Lukt dat niet, dan zegt de app “niet bekend”.
+- Tests: `TZ=Europe/Zurich node --test test/core.test.js`.
+- Deze app deelt het webadres met de ski-app Aletsch Kompas. Namen voor opslag en offline-bestanden beginnen hier altijd met `wandel-`.
