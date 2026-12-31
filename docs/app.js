@@ -209,7 +209,7 @@ function maakRoute(x, titel, naar, extra = {}) { // route langs het padennet, me
 let PS = null; function bijPiste(p) { if (!PS) PS = D.pistes.flatMap(c => c.slice(1).map((q, i) => [c[i], q])); return PS.some(([a, b]) => Math.abs(a[0] - p[0]) < .004 && Math.abs(a[1] - p[1]) < .006 && C.project(p, a, b).d < 10); }
 function begin(r, oefen) {
   stopDemo(); R = { ...r, nav: true, at: null, gezegd: {}, weg: 0, t0: Date.now() }; tab = 'wandelen'; view = null; schermAan(); follow = true; draw();
-  if (oefen) { demo = true; if (watch != null) gpsOff(); let m = 0; setMe(C.at(R.line, 0)); demoT = setInterval(() => { if (!R) return stopDemo(); m += Math.max(8, R.m / 200); setMe(C.at(R.line, Math.min(m, R.m))); }, 450); } else { save('route', { soort: r.soort, id: r.id, titel: r.titel, naar: r.naar, line: r.soort === 'pad' ? null : r.line, sec: r.sec, bochten: r.bochten, soort2: r.soort, t: Date.now() }); gpsOn(() => R && stap()); }
+  if (oefen) { demo = true; if (watch != null) gpsOff(); let m = 0; setMe(C.at(R.line, 0)); demoT = setInterval(() => { if (!R) return stopDemo(); m += Math.max(8, R.m / 200); setMe(C.at(R.line, Math.min(m, R.m))); }, 450); } else { save('route', { soort: r.soort, id: r.id, titel: r.titel, naar: r.naar, line: r.soort === 'pad' ? null : r.line, sec: r.sec, bochten: r.bochten, piste: r.piste, soort2: r.soort, t: Date.now() }); gpsOn(() => R && stap()); }
   onderweg(); vouw(true); if (V) V.look(R.line[0], 15);
 }
 let demoT = null; function stopDemo() { clearInterval(demoT); demoT = null; if (demo) { demo = false; me = null; drawMe(); } }
@@ -408,7 +408,7 @@ $('layers').onclick = kaartUitleg;
 /* ---------- start ---------- */
 function hervat() {
   const r = load('route'); if (!r || Date.now() - r.t > 144e5) return save('route', null); const t = r.soort === 'pad' && D.paden.find(x => x.id === r.id); if (!t && !r.line) return save('route', null);
-  say('Je was onderweg: ' + r.titel + '. Ik ga verder.'); begin(t ? padRoute(t) : maakRoute({ line: r.line, m: C.length(r.line) }, r.titel, r.naar, r.bochten ? { soort: r.soort2, bochten: r.bochten } : {}));
+  say('Je was onderweg: ' + r.titel + '. Ik ga verder.'); begin(t ? padRoute(t) : maakRoute({ line: r.line, m: C.length(r.line) }, r.titel, r.naar, r.bochten ? { soort: r.soort2, bochten: r.bochten, piste: r.piste || [] } : {}));
 }
 async function start() {
   vouw(false); home(); const buf = u => fetch(u).then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); });
