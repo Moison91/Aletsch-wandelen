@@ -128,32 +128,58 @@ function uiterlijk(t, d, zonOnder, lift) {
 function zonOnder(d, p) { const n = new Date(d); n.setHours(12, 0, 0, 0); let t = +n; while (sun(t, p).alt > -.8 && t < +n + 36e6) t += 6e4; return t; }
 
 /* ---------- netwerk van winterwandelpaden ---------- */
-function net(paden, ele = () => null) {
+const WEEG = [1, 1.7, 2.4]; // gewone straat, drukke weg, trap of paadje
+function net(paden, ele = () => null, straten = []) {
   const punten = [], lijst = [], vind = new Map(), rand = new Map();
   const knoop = p => { const k = key(p); let i = vind.get(k); if (i == null) { i = punten.length; punten.push(p); lijst.push([]); vind.set(k, i); } return i; };
-  const verbind = (a, b, pad, piste, traject) => { if (a === b) return; const k = Math.min(a, b) + '-' + Math.max(a, b); const oud = rand.get(k); if (oud) { if (traject) oud.traject = traject; return; } const m = dist(punten[a], punten[b]), r = { a, b, m, pad, piste, traject }; rand.set(k, r); lijst[a].push(r); lijst[b].push(r); };
+  const verbind = (a, b, pad, piste, traject, straat) => { if (a === b) return; const k = Math.min(a, b) + '-' + Math.max(a, b); const oud = rand.get(k); if (oud) { if (traject) oud.traject = traject; return; } const m = dist(punten[a], punten[b]), r = { a, b, m, pad, piste, traject, straat }; rand.set(k, r); lijst[a].push(r); lijst[b].push(r); };
   for (const t of paden) { let run = 0; for (let i = 1; i < t.c.length; i++) { const d = dist(t.c[i - 1], t.c[i]), mid = run + d / 2; run += d; verbind(knoop(t.c[i - 1]), knoop(t.c[i]), t.id, (t.piste || []).some(q => mid > q[0] - 5 && mid < q[1] + 15), t.dek && t.dek[Math.min(t.dek.length - 1, Math.floor(mid / 25))] || ''); } }
+  for (const s of straten) for (let i = 1; i < s.c.length; i++) { const p = s.c[i - 1], q = s.c[i], n = Math.ceil(dist(p, q) / 20) || 1; let v = knoop(p); for (let j = 1; j <= n; j++) { const w = knoop(j === n ? q : [p[0] + (q[0] - p[0]) * j / n, p[1] + (q[1] - p[1]) * j / n]); verbind(v, w, '~', false, '', s); v = w; } } // tussenpunten om de 20 m
   // paden die elkaar raken zonder gedeeld punt
   const vak = new Map(), hok = p => [Math.floor(p[0] / .0002), Math.floor(p[1] / .0003)]; punten.forEach((p, i) => { const [y, x] = hok(p), k = y + ':' + x; (vak.get(k) || vak.set(k, []).get(k)).push(i); });
   punten.forEach((p, i) => { const [y, x] = hok(p), mijn = new Set(lijst[i].map(r => r.pad)); for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) for (const j of vak.get((y + dy) + ':' + (x + dx)) || []) if (j > i && dist(p, punten[j]) < 15 && lijst[j].some(r => !mijn.has(r.pad))) verbind(i, j, '', false, ''); });
   return { punten, lijst, z: punten.map(p => ele(p)), paden };
 }
 /* Vanaf hier naar alle punten, langs de minst vermoeiende weg: klimmen weegt dubbel, langs een piste is alleen een noodgreep. */
-function moe(g, van, { dicht = () => false, reach = 400 } = {}) {
+function moe(g, van, { dicht = () => false, reach = 400, extra = () => 1 } = {}) {
   let b = null; for (let i = 0; i < g.lijst.length; i++) for (const r of g.lijst[i]) if (r.a === i && Math.abs(g.punten[i][0] - van[0]) < .02) { const h = project(van, g.punten[r.a], g.punten[r.b]); if (!b || h.d < b.d) b = { ...h, r }; }
   if (!b || b.d > reach) return { ver: b ? b.d : Infinity };
   const n = g.punten.length, kost = new Float64Array(n).fill(Infinity), uit = new Array(n), Q = new Heap(), klim = (a, b2, m) => a == null || b2 == null ? 0 : Math.abs(b2 - a) < m * .45 ? b2 - a : Math.sign(b2 - a) * m * .45;
-  const prijs = (r, dz, m) => (m / .667 + Math.max(0, dz) * 18 + Math.max(0, -dz) * 5) * (r.piste ? 2 : 1) * (dicht(r.traject) ? 30 : 1);
+  const prijs = (r, dz, m) => (m / .667 + Math.max(0, dz) * 18 + Math.max(0, -dz) * 5) * (r.piste ? 2 : 1) * (dicht(r.traject) ? 30 : 1) * (r.straat ? WEEG[r.straat.k] : 1) * extra(r);
   for (const i of [b.r.a, b.r.b]) { const m = dist(b.p, g.punten[i]); const k = prijs(b.r, 0, m); if (k < kost[i]) { kost[i] = k; uit[i] = null; Q.push(k, i); } }
   while (Q.a.length) { const [k, i] = Q.pop(); if (k > kost[i]) continue; for (const r of g.lijst[i]) { const j = r.a === i ? r.b : r.a, w = k + prijs(r, klim(g.z[i], g.z[j], r.m), r.m); if (w < kost[j]) { kost[j] = w; uit[j] = [i, r]; Q.push(w, j); } } }
   return { d: b.d, start: b.p, naar(doel, max = 350) { // route naar een plek vlak bij het netwerk
     let best = null; for (let i = 0; i < n; i++) { if (kost[i] === Infinity || Math.abs(g.punten[i][0] - doel[0]) > .0035) continue; const d = dist(g.punten[i], doel); if (d > max) continue; const k = kost[i] + d * 3; if (!best || k < best.k) best = { k, i, d }; }
     if (!best) return null; const l = [], rs = []; let i = best.i; for (;;) { l.push(g.punten[i]); const u = uit[i]; if (!u) break; rs.push(u[1]); i = u[0]; }
-    l.push(b.p); l.reverse(); const line = l.filter((p, i) => !i || dist(p, l[i - 1]) > .3); if (line.length < 2) line.push(g.punten[best.i]); if (best.d > 25) line.push(doel);
-    return { line, m: length(line), los: best.d, kost: best.k, dicht: rs.some(r => dicht(r.traject)), piste: rs.reduce((a, r) => a + (r.piste ? r.m : 0), 0) };
+    l.push(b.p); l.reverse(); const line = l.filter((p, i) => !i || dist(p, l[i - 1]) > .3); rs.reverse(); if (line.length < 2) line.push(g.punten[best.i]); if (best.d > 25) line.push(doel);
+    return { line, m: length(line), los: best.d, kost: best.k, dicht: rs.some(r => dicht(r.traject)), piste: rs.reduce((a, r) => a + (r.piste ? r.m : 0), 0), rs, smal: rs.reduce((a, r) => a + (r.straat && r.straat.k === 2 ? r.m : 0), 0), druk: rs.reduce((a, r) => a + (r.straat && r.straat.k === 1 ? r.m : 0), 0) };
   } };
 }
 function hoogte(c, ele) { let up = 0, down = 0, z = null; const m = length(c); for (let x = 0; x <= m; x += 25) { const e = ele(at(c, x)); if (e == null) continue; if (z == null) z = e; if (e - z > 4) { up += e - z; z = e; } else if (z - e > 4) { down += z - e; z = e; } } return [up, down].map(v => Math.round(v / 5) * 5); }
+
+/* Waar moet je links of rechts? Alleen op splitsingen, met de naam van de straat die volgt. Geeft [meter, 'links' of 'rechts', straat]. */
+function bochten(g, x) {
+  const o = [], graad = new Map(); for (const r of x.rs) for (const i of [r.a, r.b]) graad.set(key(g.punten[i]), g.lijst[i].length); const M = x.m, l = x.line; let run = 0;
+  for (let i = 1; i < l.length - 1; i++) { run += dist(l[i - 1], l[i]); if (run < 12 || M - run < 12) continue; const a = bearing(at(l, Math.max(0, run - 14)), l[i]), b = bearing(l[i], at(l, Math.min(M, run + 14))), d = (b - a + 540) % 360 - 180; if (Math.abs(d) < 42 || Math.abs(d) > 165 || (graad.get(key(l[i])) || 0) < 3) continue;
+    const mid = at(l, Math.min(M, run + 16)), n = x.rs.find(r => r.straat && project(mid, g.punten[r.a], g.punten[r.b]).d < 2), v = o[o.length - 1]; if (v && run - v[0] < 18) { if (Math.abs(d) > v[3]) o[o.length - 1] = [run, d < 0 ? 'links' : 'rechts', n ? n.straat.n : '', Math.abs(d)]; continue; } o.push([run, d < 0 ? 'links' : 'rechts', n ? n.straat.n : '', Math.abs(d)]); }
+  return o.map(v => [Math.round(v[0]), v[1], v[2]]);
+}
+/* Rondje vanaf een plek: via twee punten, zo min mogelijk twee keer dezelfde straat, zo weinig mogelijk klimmen. */
+function rondje(g, van, lengte, ele) {
+  const opt = [], eerste = moe(g, van); if (!eerste.naar) return null; const keus = []; // verspreide punten in de goede afstand
+  for (let i = 0; i < g.punten.length && keus.length < 16; i++) { const p = g.punten[i], d = dist(p, van); if (d > lengte * .16 && d < lengte * .36 && g.lijst[i].some(r => r.straat && r.straat.k < 2) && keus.every(q => dist(p, q) > lengte * .12)) keus.push(p); }
+  for (const A of keus) {
+    const a = eerste.naar(A, 5); if (!a || a.m > lengte * .6) continue; const n2 = moe(g, A, { extra: q => a.rs.includes(q) ? 4 : 1 }); if (!n2.naar) continue;
+    for (const B of keus.filter(q => q !== A).sort((p, q) => Math.abs(dist(p, A) - lengte * .3) - Math.abs(dist(q, A) - lengte * .3)).slice(0, 5)) {
+      const b = n2.naar(B, 5); if (!b || a.m + b.m > lengte * .95) continue; const zag = new Set([...a.rs, ...b.rs]), n3 = moe(g, B, { extra: q => zag.has(q) ? 4 : 1 }), c = n3.naar && n3.naar(van, 200); if (!c) continue;
+      const line = [], rs = []; for (const p of [...a.line, ...b.line.slice(1), ...c.line.slice(1)]) { const n = line.length; if (n && dist(p, line[n - 1]) < .3) continue; if (n > 2 && dist(p, line[n - 2]) < .3) line.pop(); else line.push(p); } // doodlopend heen en terug eruit
+      for (const q of [...a.rs, ...b.rs, ...c.rs]) if (rs[rs.length - 1] === q) rs.pop(); else rs.push(q);
+      const m = length(line), som = k => rs.reduce((s, q) => s + (q.straat && q.straat.k === k ? q.m : 0), 0), dub = Math.max(0, m - [...new Set(rs)].reduce((s, q) => s + q.m, 0)), up = ele ? hoogte(line, ele)[0] : 0, smal = som(2), druk = som(1);
+      if (m > lengte * .7 && m < lengte * 1.35 && dub < m * .35) opt.push({ line, rs, m, smal, druk, piste: a.piste + b.piste + c.piste, dicht: a.dicht || b.dicht || c.dicht, los: 0, straf: Math.abs(m - lengte) * .5 + dub * 1.5 + up * 15 + smal + druk * .7 });
+    }
+  }
+  return opt.sort((a, b) => a.straf - b.straf)[0] || null;
+}
 
 /* Voortgang op een lijn. Zoekt vooruit vanaf de vorige plek, zodat heen en terug over hetzelfde pad niet verwart. */
 function voortgang(line, p, prev = null) {
@@ -168,6 +194,6 @@ function ritten(json) {
     return { weg: Date.parse(f.departure), aan: Date.parse(t.arrival), laat: f.delay || 0, spoor: f.prognosis && f.prognosis.platform || f.platform || '', over: c.transfers || 0, met: s.map(x => /^B/.test(x.journey.category || '') ? 'bus' : 'trein'), richting: v ? v.to : '', lijn: v ? [v.category, v.number].join(' ').trim() : '', uitval: s.some(x => x.journey.cancelled || (x.departure || {}).cancelled) }; }).filter(r => r.weg && r.aan);
 }
 
-const api = { dist, key, length, terrain, project, nearestOn, at, smooth, sky, station, bearing, sun, sunny, norm, sec, duur, zwaarte, liftStatus, dekking, padStatus, laatsteRit, uiterlijk, zonOnder, hm, net, moe, hoogte, voortgang, ritten, VERS, LIFTNAAM };
+const api = { dist, key, length, terrain, project, nearestOn, at, smooth, sky, station, bearing, sun, sunny, norm, sec, duur, zwaarte, liftStatus, dekking, padStatus, laatsteRit, uiterlijk, zonOnder, hm, net, moe, bochten, rondje, hoogte, voortgang, ritten, VERS, LIFTNAAM };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Core = api;
 })(typeof self !== 'undefined' ? self : this);

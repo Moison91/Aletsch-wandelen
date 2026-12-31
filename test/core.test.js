@@ -17,6 +17,15 @@ test('statusbericht: liften, met en zonder tijden, en onbekend', () => {
   const h = fs.readFileSync(path.join(__dirname, 'statusbericht.html'), 'utf8'), s = liften(h); eq.equal(Object.keys(s).length, 12); eq.equal(s.riedmoerel, 'open'); eq.equal(s.moosfluh, 'open'); eq.equal(s.bettmerhorn, 'dicht'); eq.equal(s.eggishorn, 'dicht'); eq.equal(s.fiescheralp, 'open');
   eq.deepEqual(liften('<p>Anlagen-Status</p><p>Fiesch – Fiescheralp</p><p>unbekannt</p><p>Skipisten</p>'), {}); eq.deepEqual(liften('<p>niets</p>'), {});
 });
+const ST = JSON.parse(fs.readFileSync(R + 'data/straten.json')), GS = C.net(D.paden, ele, ST.straten), STATION = [46.40628, 8.13419];
+test('door het dorp: vanaf elke straathoek naar het station en naar het wandelpad, zonder de rondweg', () => {
+  eq.ok(!ST.straten.some(s => /umfahrung/i.test(s.n))); let mis = 0, n = 0; for (const s of ST.straten.filter((x, i) => i % 9 === 0 && C.dist(x.c[0], [46.4035, 8.1345]) < 700)) { n++; const m = C.moe(GS, s.c[0]), a = m.naar(STATION, 120), b = m.naar(D.paden.find(t => t.id === 'fieschertal').c[0], 60); if (!a || !b) mis++; else eq.ok(a.m < 3000 && b.m < 3000); } eq.ok(n > 15); eq.ok(mis <= n * .1, mis + ' van ' + n);
+});
+test('links en rechts kloppen, en een rondje komt terug bij het begin', () => {
+  const g = C.net([], () => null, [{ n: 'A', k: 0, c: [[46.4, 8.13], [46.401, 8.13]] }, { n: 'B', k: 0, c: [[46.401, 8.13], [46.401, 8.132]] }, { n: 'C', k: 0, c: [[46.401, 8.13], [46.401, 8.128]] }]); eq.deepEqual(C.bochten(g, C.moe(g, [46.4, 8.13]).naar([46.401, 8.132], 10)).map(x => x.slice(1)), [['rechts', 'B']]); eq.deepEqual(C.bochten(g, C.moe(g, [46.4, 8.13]).naar([46.401, 8.128], 10)).map(x => x.slice(1)), [['links', 'C']]);
+  for (const L of [1000, 2000]) for (const p of [[46.4037, 8.1348], [46.4010, 8.1360], [46.4060, 8.1330]]) { const x = C.rondje(GS, p, L, ele); eq.ok(x, L + ' ' + p); for (let i = 2; i < x.line.length - 1; i++) eq.ok(C.dist(x.line[i], x.line[i - 2]) > .3, 'keert om'); }
+  const r = C.rondje(GS, [46.4037, 8.1348], 1000, ele); eq.ok(r && r.m > 700 && r.m < 1350); eq.ok(C.dist(r.line[0], r.line[r.line.length - 1]) < 60);
+});
 test('makkelijk is echt makkelijk', () => { for (const t of D.paden) if (C.zwaarte(t) === 'makkelijk') { eq.ok(t.up <= 100 && t.km <= 6 && t.down <= 200, t.id); eq.ok(C.length(t.c) / 1000 < t.km * 1.15, t.id); } eq.equal(C.zwaarte(P('greich')), 'middel'); for (const id of ['oberried', 'domo', 'moosfluh', 'chueestall']) eq.equal(C.zwaarte(P(id)), 'zwaar'); });
 test('rustige tijd is altijd langer dan de officiële', () => { for (const t of D.paden) if (t.min) eq.ok(C.duur(t) >= t.min * 90); });
 test('liften: alleen die waar je te voet in mag', () => { eq.equal(D.liften.length, 12); for (const l of D.liften) { eq.ok(C.LIFTNAAM[l.id]); eq.ok(!NIET.test(C.LIFTNAAM[l.id])); } });
