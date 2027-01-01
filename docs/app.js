@@ -1,7 +1,7 @@
 /* Scherm van Aletsch Wandelen. Alle rekenlogica staat in core.js. */
 (function () {
 'use strict';
-const C = window.Core, $ = i => document.getElementById(i), VERSIE = 7;
+const C = window.Core, $ = i => document.getElementById(i), VERSIE = 8;
 const STATUS = 'https://raw.githubusercontent.com/Moison91/Aletsch-wandelen/status/status.json', BERICHT = 'https://www.aletscharena.ch/hier-jetzt/live/statusbericht/statusbericht-winter';
 const MID = [46.395, 8.075], ALL = [[46.375, 8.018], [46.424, 8.145], [46.400, 8.085], [46.365, 8.045]], BAHN = '+41 27 928 41 41';
 
@@ -79,7 +79,7 @@ const STREEK = {
 let D = null, G = null, ST = { straten: [], doelen: [] }, ele = () => null, far = () => null, tops = [], V = null, live = load('liften'), stand = load('paden'), wx = load('weer');
 let me = null, demo = false, watch = null, follow = false, heading = null, R = null, tab = 'wandelen', view = null, lock = null;
 const set = Object.assign({ huis: null, stem: false, plat: true, kaart: 'sneeuw' }, load('keuze', {})), keep = () => save('keuze', set);
-{ const m = /#thuis=(-?[\d.]+),(-?[\d.]+)/.exec(location.hash); if (m && +m[1] > 46.2 && +m[1] < 46.7 && +m[2] > 7.7 && +m[2] < 8.6) { set.huis = [+m[1], +m[2]]; keep(); } } // eigen huis staat alleen op de telefoon, niet in de app
+{ const m = /#thuis=(-?[\d.]+),(-?[\d.]+)/.exec(location.hash); if (m && set.link !== m[0] && +m[1] > 46.2 && +m[1] < 46.7 && +m[2] > 7.7 && +m[2] < 8.6) { set.huis = [+m[1], +m[2]]; set.link = m[0]; keep(); } } // eigen huis staat alleen op de telefoon, niet in de app
 // Liften: eerst het statusbericht van de Aletsch Arena, anders LiftRadar. Is een van de twee nieuwer dan een kwartier verschil, dan wint de nieuwste.
 const officieel = () => stand && stand.liften && Object.keys(stand.liften).length ? { at: stand.at, lifts: Object.entries(stand.liften).map(([id, s]) => ({ name: C.LIFTNAAM[id], status: s === 'open' ? 'open' : 'closed' })) } : null;
 const liftBron = () => { const o = officieel(); return o && (!live || o.at > live.at - 9e5) ? o : live || o; }, lst = id => { const b = liftBron(); return C.liftStatus(id, b) || C.liftStatus(id, b === live ? officieel() : live); }, pst = t => C.padStatus(t.dek, stand), LW = { open: 'open', dicht: 'dicht', '': 'niet bekend' };
@@ -99,14 +99,14 @@ const dichtTraject = x => !!(x && stand && Date.now() - stand.at < C.VERS && sta
 const pad3 = () => innerWidth >= 760 ? { top: 60, bottom: 40, left: 500, right: 100 } : { top: $('top').offsetHeight + 50, bottom: (sheet.classList.contains('groot') && !sheet.classList.contains('dicht') ? $('tabs').offsetHeight + 60 : innerHeight - $('sheet').getBoundingClientRect().top) + 26, left: 26, right: 84 };
 let beeld = null; const fit = c => { beeld = c; if (V && c && c.length) V.fit(c, pad3()); };
 /* De gekozen wandeling (roze) en de weg erheen door de straten (blauw). Blijft staan als de kaart ververst. */
-let getoond = null; function lijnen(c, a) { getoond = { v: tab + view, c, a }; if (V) { V.route(c); V.aan(a || null); } }
+let proef = null, tikHuis = null, getoond = null; function lijnen(c, a) { getoond = { v: tab + view, c, a }; if (V) { V.route(c); V.aan(a || null); } }
 function draw() {
   if (!V || !D) return; const busy = !!R, rang = { '': 0, deels: 0, dicht: 1, open: 2 };
   V.data({ rustig: busy, pistes: D.pistes, paden: D.paden.map(t => ({ id: 'pad:' + t.id, c: t.c, st: pst(t) })).sort((a, b) => rang[a.st] - rang[b.st]).map(x => ({ ...x, kleur: KLEUR[x.st] })).concat(D.trajecten.filter(t => stand && Date.now() - stand.at < C.VERS && stand.paden[t.id]).map(t => ({ id: '', c: t.c, kleur: KLEUR[stand.paden[t.id]] }))),
     lifts: D.liften.map(l => ({ id: 'lift:' + l.id, c: l.c, st: lst(l.id), t: LIFT[l.id][1] })), plekken: D.plekken.map((k, i) => ({ id: 'plek:' + i, p: k.p, s: k.s })),
     names: [...DORP.map(([t, a, b]) => ({ k: 'd', t, p: [a, b], z: skyAt(t) })), ...TOP.map(id => { const l = D.liften.find(x => x.id === id); return { k: 'S', t: LIFT[id][3] || 'Wurzenbord', p: l.c[l.c.length - 1], z: skyAt(LIFT[id][3]), id: 'lift:' + id }; }), ...tops.map(([t, z, a, b]) => ({ k: 't', t, z, p: [a, b] })), { k: 'g', t: 'Grosser Aletschgletscher', p: [46.437, 8.068] }] });
   { const g = !R && getoond && getoond.v === tab + view ? getoond : null; V.route(R ? R.line : g && g.c); V.aan(R ? R.aan || null : g && g.a || null); } V.goal(R ? R.line[R.line.length - 1] : null); V.gone(null);
-  V.flags(set.huis ? [{ p: set.huis, cls: 'home', svg: svg('home'), title: 'Ons huis', on: () => say('Dit is jullie huis.') }] : []);
+  { const p = proef || !tikHuis && set.huis; V.flags(p ? [{ p, cls: 'home', svg: svg('home'), title: 'Ons huis', on: () => say(proef ? 'Klopt dit? Kies hieronder ja of nee.' : 'Dit is jullie huis.') }] : []); }
 }
 function pick(id) { const [k, x] = id.split(':'); if (R && R.nav && k === 'pad') return; if (k === 'pad') pad(D.paden.find(t => t.id === x)); else if (k === 'lift') liftInfo(x); else if (k === 'plek') plekInfo(D.plekken[+x]); }
 const W = l => 'https://wmts.geo.admin.ch/1.0.0/' + l + '/default/current/3857/{z}/{x}/{y}.';
@@ -115,7 +115,7 @@ async function kaart() {
   try {
     V = await window.Drie.open($('map3'), { box: [46.345, 7.975, 46.455, 8.175], winter: W('ch.swisstopo.pixelkarte-farbe-winter') + 'jpeg', foto: W('ch.swisstopo.swissimage') + 'jpeg', steil: W('ch.swisstopo.hangneigung-ueber_30') + 'png', flag: svg('flag'), icons: ICON, ele, far: p => far(p),
       land: [['data/land.jpg', [[46.55886, 7.822266], [46.255847, 8.349609]]], ['data/land2.jpg', [[46.468133, 7.954102], [46.346928, 8.195801]]]],
-      onPick: pick, onDrag: () => { follow = false; $('gps').classList.remove('on'); }, onTap() {}, onFly: vlucht, onTurn: b => { b = Math.abs(((b + 540) % 360) - 180) < 2 ? 0 : b; $('noord').hidden = !b || !set.plat; $('noord').firstChild.style.transform = 'rotate(' + -b + 'deg)'; } });
+      onPick: pick, onDrag: () => { follow = false; $('gps').classList.remove('on'); }, onTap() {}, tik: p => tikHuis ? (tikHuis(p), true) : false, onFly: vlucht, onTurn: b => { b = Math.abs(((b + 540) % 360) - 180) < 2 ? 0 : b; $('noord').hidden = !b || !set.plat; $('noord').firstChild.style.transform = 'rotate(' + -b + 'deg)'; } });
     $('map3').append(h('small', { class: 'bron' }, '© OpenStreetMap, swisstopo, ASTRA, Mapzen')); V.flat(set.plat, true); V.base(set.kaart); V.straten(ST.straten); $('d3').setAttribute('aria-pressed', !set.plat); draw(); drawMe(); fit(R ? R.line : beeld || ALL); // stond er al een pad open?
   } catch (e) { V = null; $('map3').replaceChildren(h('p', { class: 'geenkaart' }, 'De kaart kan nu niet laden. De rest van de app werkt gewoon.')); $('d3').hidden = true; }
   $('d3').classList.remove('wait');
@@ -161,7 +161,7 @@ function vouw(dicht) { sheet.classList.toggle('dicht', dicht); $('fold').replace
   $('fold').onclick = () => { if (Date.now() - veeg < 400) return; vouw(!sheet.classList.contains('dicht')); if (!R && sheet.classList.contains('dicht')) { if (!view && !me) fit(ALL); else if (view && beeld) fit(beeld); } }; }
 function maten() { document.body.style.setProperty('--h', innerHeight - sheet.getBoundingClientRect().top + 'px'); document.body.style.setProperty('--t', innerWidth >= 760 ? '0px' : $('top').offsetHeight ? $('top').offsetHeight + 'px' : 'var(--sat)'); }
 new ResizeObserver(maten).observe(sheet); new ResizeObserver(maten).observe($('top')); addEventListener('resize', maten);
-function show(...n) { const b = $('body'), y = b.scrollTop, zelfde = show.id === tab + view; show.id = tab + view; sheet.classList.toggle('groot', !R && !/^(plek|lift|plan)/.test(view || '')); b.replaceChildren(...n.flat(9).filter(Boolean)); b.scrollTop = zelfde ? y : 0; for (const x of $('tabs').children) x.setAttribute('aria-current', x.dataset.k === tab); }
+function show(...n) { const b = $('body'), y = b.scrollTop, zelfde = show.id === tab + view; show.id = tab + view; if (proef && view !== 'planhuis') { proef = null; draw(); } if (tikHuis && view !== 'tikhuis') { tikHuis = null; draw(); } sheet.classList.toggle('groot', !R && !/^(plek|lift|plan)/.test(view || '')); b.replaceChildren(...n.flat(9).filter(Boolean)); b.scrollTop = zelfde ? y : 0; for (const x of $('tabs').children) x.setAttribute('aria-current', x.dataset.k === tab); }
 function open(k) { tab = k; view = null; if (V) V.stop(); vouw(false); ({ wandelen: () => R ? onderweg() : DAG ? dagscherm() : home(), reis: reizen, moe: moeTab, sos })[k](); }
 let sayT; function say(t, blijf) { const a = $('alert'); clearTimeout(sayT); a.replaceChildren(h('span', null, t), btn('', null, 'Oké', () => { a.hidden = true; blijf && blijf(); })); a.hidden = false; if (!blijf) sayT = setTimeout(() => a.hidden = true, 9000); }
 function speak(t, force) { if (!set.stem && !force || !window.speechSynthesis) return; const u = new SpeechSynthesisUtterance(t); u.lang = 'nl-NL'; u.rate = .95; speechSynthesis.cancel(); speechSynthesis.speak(u); }
@@ -210,7 +210,7 @@ function buurtKeuze() {
   tab = 'wandelen'; view = 'kort'; vouw(false); uitDag = false; if (!G) return show(terug(home), kop('Kort lopen vanaf huis', 'De straten worden geladen…')); const hier = stationBij(vertrek().p), fi = hier === 'fiesch', m = echteMe();
   const rond = (L, t) => () => { terugPlan = buurtKeuze; const v = vertrek(), x = C.rondje(G, v.p, L, ele), r = x && straatRoute(x, t, '', 'rond'); plan(r, t, v, buurtKeuze); };
   show(terug(home), kop(fi ? 'Kort lopen vanaf huis' : 'Kort lopen in ' + PLEK[hier].naam, 'Wat willen jullie?'), set.huis && m && C.dist(m.p, set.huis) > 60 && naarHuis(), kies('walk', 'Kort rondje', 'Ongeveer 1 km, een half uur', rond(1000, 'Kort rondje')), kies('walk', 'Langer rondje', 'Ongeveer 2 km, een uur', rond(2000, 'Langer rondje')), fi && kies('flag', 'Een wandeling in het dal', '3 wandelingen, zonder lift', dalKeuze), kies('tas', 'Ergens naartoe', 'Winkel, restaurant of station', buurt),
-    !set.huis && fi && h('div', { class: 'note' }, h('b', null, 'De app weet nog niet waar jullie slapen. '), 'Tik hieronder als je in het huis bent. Dat blijft alleen op deze telefoon.', btn('big blauw', 'home', 'Ik ben nu in ons huis', () => zetHuis(buurtKeuze))));
+    !set.huis && fi && h('div', { class: 'note' }, h('b', null, 'De app weet nog niet waar jullie slapen. '), 'Vul het één keer in, dan wijst de app de weg vanaf huis.', btn('big blauw', 'home', 'Stel jullie huis in', () => huisKeuze(buurtKeuze))));
 }
 
 /* ---------- de dag, stap voor stap ---------- */
@@ -380,7 +380,28 @@ function buurt() {
     rij('trein', fi ? 'Station en lift' : 'Station ' + PLEK[hier].naam, ver(PLEK[hier].p), () => loop('station')), fi && rij('walk', 'Begin van het pad naar Fieschertal', ver(D.paden.find(t => t.id === 'fieschertal').c[0]), () => loop('pad')),
     doelen.length > 0 && [h('h2', null, 'Winkels en meer'), h('small', null, 'We weten niet of ze nu open zijn.')], doelen.map(([d]) => rij(d.s === 'place_of_worship' ? 'flag' : 'tas', d.n, DOELNAAM[d.s] + '. ' + ver(d.p), () => loop(d))), eten.length > 0 && [h('h2', null, 'Eten en drinken'), eten.map(([k]) => rij('eten', k.n, ver(k.p), () => loop(k), 'eten'))], h('h2', null, 'Gewone kaart'), googleKaart(PLEK[hier].p, 'Open Google Maps van ' + PLEK[hier].naam)); fit([van.p, PLEK[hier].p]);
 }
-function zetHuis(na) { gpsOn(() => { if (!me || me.acc > 80) return say('Je plek is nog niet precies genoeg. Wacht even bij het raam of buiten en probeer het opnieuw.'); set.huis = me.p.map(x => +x.toFixed(5)); keep(); draw(); say('Opgeslagen. Dit is jullie huis.'); na(); }); }
+/* Waar slapen jullie? Adres typen, op de kaart aantikken, of ter plekke. Alleen op deze telefoon bewaard. */
+const inGebied = p => p[0] > 46.2 && p[0] < 46.7 && p[1] > 7.7 && p[1] < 8.65;
+async function zoekAdres(t) { // officieel adressenregister van swisstopo
+  const vraag = async q => ((await json('https://api3.geo.admin.ch/rest/services/api/SearchServer?type=locations&origins=address&sr=4326&limit=30&searchText=' + encodeURIComponent(q))).results || []).map(x => ({ n: String(x.attrs.label || '').replace(/<[^>]*>/g, ''), p: [+(+x.attrs.lat).toFixed(5), +(+x.attrs.lon).toFixed(5)] })).filter(x => x.n && inGebied(x.p));
+  const q = t.replace(/[,;]/g, ' ').replace(/\b(zwitserland|schweiz|switzerland)\b/gi, ' ').replace(/\s+/g, ' ').trim(), eerst = /\d\s*[a-z]?$/i.test(q) && !/\b\d{4}\b/.test(q) ? await vraag(q + ' Fiesch') : []; return C.adressen(q, eerst.length ? eerst : await vraag(q));
+}
+function huisKeuze(na, tekst = '') {
+  tab = 'wandelen'; view = 'huiskeuze'; vouw(false); const uit = h('div', { 'aria-live': 'polite' }), veld = h('input', { class: 'veld', type: 'text', placeholder: 'Straat en nummer', 'aria-label': 'Straat en nummer', autocomplete: 'off', enterkeyhint: 'search', value: tekst });
+  const zoek = async e => { if (e) e.preventDefault(); const t = veld.value.trim(); if (t.length < 4) return uit.replaceChildren(h('div', { class: 'note' }, 'Typ de straat en het nummer.')); veld.blur(); uit.replaceChildren(h('p', { class: 'note' }, 'Even zoeken…'));
+    try { const l = await zoekAdres(t); uit.replaceChildren(...(l.length ? l.map(x => kies('home', x.n, null, () => huisKlopt(x.p, x.n, na, t), 'huis')) : [h('div', { class: 'note w' }, h('b', null, 'Dit adres vind ik niet. '), 'Kijk of de straat goed is geschreven, of tik het huis aan op de kaart.')])); } catch (e) { uit.replaceChildren(h('div', { class: 'note w' }, h('b', null, 'Zoeken lukt nu niet. '), 'Zoek even bereik of wifi, of tik het huis aan op de kaart.')); } };
+  show(terug(na), kop('Waar slapen jullie?', 'Dan wijst de app de weg vanaf huis en weer terug.'), h('form', { onsubmit: zoek }, veld, btn('big', null, 'Zoek dit adres', null, { type: 'submit' })), uit, h('h2', null, 'Of anders'), V && kies('flag', 'Tik het huis aan op de kaart', null, () => huisTikken(na)), kies('gps', 'Wij zijn nu in het huis', 'De app gebruikt dan deze plek', () => gpsOn(() => { if (view !== 'huiskeuze') return; if (!me || me.acc > 80) return say('Je plek is nog niet precies genoeg. Wacht even bij het raam of buiten en probeer het opnieuw.'); huisKlopt(me.p.map(x => +x.toFixed(5)), 'Waar jullie nu zijn', na); })),
+    set.huis && btn('alt', 'stop', 'Huis van de kaart halen', () => { set.huis = null; keep(); draw(); say('Het huis is weggehaald.'); na(); }), h('small', { style: 'margin-top:14px' }, 'Het huis blijft alleen op deze telefoon. Het adres dat je intypt, zoekt de app op bij swisstopo, de kaartdienst van Zwitserland.'));
+}
+function huisTikken(na) {
+  tab = 'wandelen'; view = 'tikhuis'; show(terug(() => huisKeuze(na)), kop('Tik op jullie huis', 'Schuif de kaart en zoom in met twee vingers.')); tikHuis = p => inGebied(p) && huisKlopt(p, 'De plek die je aantikte', na); draw(); vouw(true); fit(rondom(set.huis || DORP.find(x => x[0] === 'Fiesch').slice(1), 150)); say('Zoom in en tik op jullie huis.');
+}
+const rondom = (p, m) => [[p[0] - m / 111195, p[1] - m / 76600], [p[0] + m / 111195, p[1] + m / 76600]];
+function huisKlopt(p, n, na, tekst) {
+  tikHuis = null; $('alert').hidden = true; tab = 'wandelen'; view = 'planhuis'; proef = p; vouw(false); const buiten = G && !inDorp(p);
+  show(kop('Is dit jullie huis?', n), buiten && h('div', { class: 'note w' }, h('b', null, 'Hier kent de app de straten niet. '), 'Dan kan hij niet de weg naar huis wijzen.'), btn('big', 'check', 'Ja, dit is ons huis', () => { proef = null; set.huis = p; keep(); draw(); say('Opgeslagen. Dit is jullie huis.'); na(); }), btn('alt', 'back', 'Nee, opnieuw', () => huisKeuze(na, tekst)));
+  draw(); fit(rondom(p, 70));
+}
 
 /* ---------- reis: trein en lift ---------- */
 async function json(u, ms = 16000) { const c = new AbortController(), t = setTimeout(() => c.abort(), ms); try { const r = await fetch(u, { signal: c.signal }); if (!r.ok) throw Error(r.status); return await r.json(); } finally { clearTimeout(t); } }
@@ -520,9 +541,9 @@ function sos() {
 
 /* ---------- instellingen en uitleg ---------- */
 function instellingen() {
-  tab = 'wandelen'; view = 'instel'; vouw(false); const huisHier = () => zetHuis(() => { if (view === 'instel') instellingen(); });
+  tab = 'wandelen'; view = 'instel'; vouw(false); 
   const installed = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
-  show(terug(home), kop('Instellingen en uitleg'), !installed && /iPhone|iPad|Android/.test(navigator.userAgent) && h('div', { class: 'note' }, h('b', null, 'Zet deze app op je beginscherm. '), (/Android/.test(navigator.userAgent) ? 'Tik in Chrome rechtsboven op de drie puntjes en kies “Toevoegen aan startscherm” of “App installeren”.' : 'Tik in Safari op het vierkantje met de pijl omhoog en kies “Zet op beginscherm”.') + ' Open de app daar één keer thuis op wifi: dan werken de kaart en de paden ook zonder bereik.'), h('h2', null, 'Waar slapen jullie?'), h('p', null, set.huis ? 'Jullie huis staat op de kaart. Dat weet alleen deze telefoon.' : 'Nog niet ingesteld. Tik hieronder als je in het huis bent.'), btn('alt', 'home', set.huis ? 'Ander huis: ik ben er nu' : 'Ik ben nu in ons huis', huisHier),
+  show(terug(home), kop('Instellingen en uitleg'), !installed && /iPhone|iPad|Android/.test(navigator.userAgent) && h('div', { class: 'note' }, h('b', null, 'Zet deze app op je beginscherm. '), (/Android/.test(navigator.userAgent) ? 'Tik in Chrome rechtsboven op de drie puntjes en kies “Toevoegen aan startscherm” of “App installeren”.' : 'Tik in Safari op het vierkantje met de pijl omhoog en kies “Zet op beginscherm”.') + ' Open de app daar één keer thuis op wifi: dan werken de kaart en de paden ook zonder bereik.'), h('h2', null, 'Waar slapen jullie?'), h('p', null, set.huis ? 'Jullie huis staat op de kaart. Dat weet alleen deze telefoon.' : 'Nog niet ingesteld.'), btn('alt', 'home', set.huis ? 'Ander huis instellen' : 'Stel jullie huis in', () => huisKeuze(instellingen)),
     h('h2', null, 'Voorlezen'), btn('alt', set.stem ? 'sound' : 'mute', set.stem ? 'Voorlezen staat aan' : 'Voorlezen staat uit', () => { set.stem = !set.stem; keep(); if (set.stem) speak('Ik lees de aanwijzingen voor.', true); instellingen(); }), h('h2', null, 'Kaart'), kaartKeus(instellingen), uitleg(),
     h('h2', null, 'Over de gegevens'), h('small', null, 'Deze app is een hulpmiddel. Borden en mensen ter plaatse gaan altijd voor. ' + (D ? D.bron : '') + ' Status van paden en liften: aletscharena.ch, met LiftRadar als reserve. Treintijden: transport.opendata.ch. Weer: Open-Meteo en MeteoSchweiz. Kaart: swisstopo, OpenStreetMap en Mapzen. Open je Google Maps, dan ziet Google waar je bent. Jullie huis geven we niet door. Versie ' + VERSIE + '.'), naarbuiten('Officieel statusbericht (Duits)', BERICHT));
 }

@@ -74,3 +74,7 @@ test('voorstel: open, niet zwaar, weinig piste, op tijd en niet steeds hetzelfde
   eq.equal(v([x('a', { start: 9, st: '' }), x('b', { start: 9, zwaarte: 'zwaar' })]), 'a!');
 });
 test('berichtje naar familie', () => { const t = C.berichtje([46.4, 8.1], '11:05', 'Promenade'); eq.ok(/Alles goed/.test(t) && /11:05/.test(t) && /Promenade/.test(t) && t.endsWith('q=46.40000,8.10000')); });
+test('adres zoeken: juiste nummer, geen vreemde straten, geen dubbele', () => {
+  const l = ['Furkastrasse 5 3984 Fiesch', 'Furkastrasse 50 3984 Fiesch', 'Furkastrasse 51 3984 Fiesch', 'Furkastrasse 51 3984 Fiesch', 'Schwand 5 3723 Kiental'].map(n => ({ n })), v = q => C.adressen(q, l).map(x => x.n.split(' ')[1]);
+  eq.deepEqual(v('furkastrasse 5'), ['5']); eq.deepEqual(v('Furkastrasse 5 3984 Fiesch'), ['5']); eq.deepEqual(v('furkastrasse 51'), ['51']); eq.deepEqual(v('furkastrasse 9'), ['5', '50', '51']); eq.deepEqual(v('furkastrasse'), ['5', '50', '51']); eq.deepEqual(v('xyzstraat 5'), []);
+});

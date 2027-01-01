@@ -205,6 +205,10 @@ function voorstel(l, gelopen = []) {
   const laat = ok.length > 0 && ok.every(x => x.start > x.eind) && ok.sort(orde(false))[0]; return laat ? { t: laat.t, morgen: true } : null;
 }
 const berichtje = (p, tijd, naam) => ['Alles goed! We zijn nu hier (' + tijd + ').', naam && 'Wandeling: ' + naam, 'https://maps.google.com/?q=' + p[0].toFixed(5) + ',' + p[1].toFixed(5)].filter(Boolean).join('\n');
-const api = { dag, voorstel, berichtje, google, googleKaart, dist, key, length, terrain, project, nearestOn, at, smooth, sky, station, bearing, sun, sunny, norm, sec, duur, zwaarte, liftStatus, dekking, padStatus, laatsteRit, uiterlijk, zonOnder, hm, net, moe, bochten, rondje, hoogte, voortgang, ritten, VERS, LIFTNAAM };
+/* Gevonden adressen: begint de straat hetzelfde, en staat het juiste huisnummer erbij, dan alleen die. Hoogstens vier. */
+function adressen(q, l) {
+  const nr = (/\s(\d+\s?[a-z]?)(?=\s|$)/i.exec(q) || [])[1], n = l.filter((x, i, a) => norm(x.n).slice(0, 2) === norm(q).slice(0, 2) && a.findIndex(y => y.n === x.n) === i), juist = nr ? n.filter(x => norm((/\s(\d+\s?[a-z]?)\s/i.exec(x.n) || [])[1]) === norm(nr)) : []; return (juist.length ? juist : n).slice(0, 4);
+}
+const api = { adressen, dag, voorstel, berichtje, google, googleKaart, dist, key, length, terrain, project, nearestOn, at, smooth, sky, station, bearing, sun, sunny, norm, sec, duur, zwaarte, liftStatus, dekking, padStatus, laatsteRit, uiterlijk, zonOnder, hm, net, moe, bochten, rondje, hoogte, voortgang, ritten, VERS, LIFTNAAM };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Core = api;
 })(typeof self !== 'undefined' ? self : this);

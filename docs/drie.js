@@ -104,7 +104,7 @@ raster('land', true), raster('land2', true), raster('kaartO', true), raster('kaa
   fetch('data/huizen.json').then(x => x.json()).then(a => set('huizen', fc(a.map(g => ft({ type: 'Polygon', coordinates: [g] }))))).catch(() => {});
   let pick = false, flat = false, flags = [], arrow = null; const HOME = { bearing: -26, pitch: 56 }, cam = () => flat ? { bearing: map.getBearing(), pitch: 0 } : HOME;
   map.on('rotate', () => o.onTurn(flat ? map.getBearing() : 0));
-  map.on('click', e => { const box = [[e.point.x - 12, e.point.y - 12], [e.point.x + 12, e.point.y + 12]], at = layers => map.queryRenderedFeatures(box, { layers }).find(x => x.properties.id), f = at(['names', 'pins', 'poi']) || at(['raak', 'raakl']); if (pick) return; if (f) o.onPick(f.properties.id); else if (flat) o.onTap([+e.lngLat.lat.toFixed(5), +e.lngLat.lng.toFixed(5)]); });
+  map.on('click', e => { if (o.tik([+e.lngLat.lat.toFixed(5), +e.lngLat.lng.toFixed(5)])) return; const box = [[e.point.x - 12, e.point.y - 12], [e.point.x + 12, e.point.y + 12]], at = layers => map.queryRenderedFeatures(box, { layers }).find(x => x.properties.id), f = at(['names', 'pins', 'poi']) || at(['raak', 'raakl']); if (pick) return; if (f) o.onPick(f.properties.id); else if (flat) o.onTap([+e.lngLat.lat.toFixed(5), +e.lngLat.lng.toFixed(5)]); });
   let raf = 0, fitId = 0, bear = null; const stop = () => { if (!raf) return; cancelAnimationFrame(raf); raf = 0; pick = false; o.onFly(null); };
   for (const ev of ['mousedown', 'touchstart', 'wheel']) map.on(ev, stop);
   /* Eigen camerabeweging: easeTo houdt in MapLibre 5 de hoogte van het terrein niet bij, waardoor de camera in de berg belandt. */

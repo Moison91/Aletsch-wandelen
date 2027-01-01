@@ -65,3 +65,4 @@ button.row::after,a.row::after{content:'';width:12px;height:12px;border:solid va
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 @media(max-height:620px){.kies{min-height:58px;padding:5px 14px;margin-top:7px}.kies .disc{width:42px;height:42px}.idee{padding:8px 14px}.idee b{font-size:25px}#fold{min-height:44px}#body{padding-top:8px}.head{margin-bottom:4px}}
 .beginbord{background:#1769c9;color:#fff;font:700 19px/1 'Barlow Condensed',sans-serif;padding:6px 10px;border-radius:8px;border:2px solid #fff;box-shadow:0 2px 6px #0007}ol.weg{font-size:20px}ol.weg li{margin:6px 0}
+.veld{width:100%;min-height:64px;border:3px solid var(--ink);border-radius:14px;padding:8px 16px;font-size:22px;font-weight:700;background:#fff}.veld::placeholder{font-weight:500;color:var(--dim)}
