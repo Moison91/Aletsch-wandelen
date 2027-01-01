@@ -198,6 +198,13 @@ function ritten(json) {
 const plekTekst = p => encodeURIComponent(p[0].toFixed(5) + ',' + p[1].toFixed(5));
 const google = (p, hoe) => 'https://www.google.com/maps/dir/?api=1&destination=' + plekTekst(p) + '&travelmode=' + hoe;
 const googleKaart = (p, zoom = 15) => 'https://www.google.com/maps/@?api=1&map_action=map&center=' + plekTekst(p) + '&zoom=' + zoom;
-const api = { google, googleKaart, dist, key, length, terrain, project, nearestOn, at, smooth, sky, station, bearing, sun, sunny, norm, sec, duur, zwaarte, liftStatus, dekking, padStatus, laatsteRit, uiterlijk, zonOnder, hm, net, moe, bochten, rondje, hoogte, voortgang, ritten, VERS, LIFTNAAM };
+/* Eén voorstel: open gemeld, niet zwaar, weinig piste, lift rijdt en ruim op tijd. Al gelopen komt achteraan. Anders een idee voor morgen. */
+function voorstel(l, gelopen = []) {
+  const ok = l.filter(x => x.zwaarte !== 'zwaar' && x.piste <= 200), rang = { makkelijk: 0, middel: 1 }, orde = zon => (a, b) => gelopen.indexOf(a.t.id) - gelopen.indexOf(b.t.id) || rang[a.zwaarte] - rang[b.zwaarte] || (zon ? b.zon - a.zon : 0) || a.piste - b.piste;
+  const nu = ok.filter(x => x.st === 'open' && x.lift && x.start <= x.eind).sort(orde(true))[0]; if (nu) return { t: nu.t, morgen: false };
+  const laat = ok.length > 0 && ok.every(x => x.start > x.eind) && ok.sort(orde(false))[0]; return laat ? { t: laat.t, morgen: true } : null;
+}
+const berichtje = (p, tijd, naam) => ['Alles goed! We zijn nu hier (' + tijd + ').', naam && 'Wandeling: ' + naam, 'https://maps.google.com/?q=' + p[0].toFixed(5) + ',' + p[1].toFixed(5)].filter(Boolean).join('\n');
+const api = { dag, voorstel, berichtje, google, googleKaart, dist, key, length, terrain, project, nearestOn, at, smooth, sky, station, bearing, sun, sunny, norm, sec, duur, zwaarte, liftStatus, dekking, padStatus, laatsteRit, uiterlijk, zonOnder, hm, net, moe, bochten, rondje, hoogte, voortgang, ritten, VERS, LIFTNAAM };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Core = api;
 })(typeof self !== 'undefined' ? self : this);

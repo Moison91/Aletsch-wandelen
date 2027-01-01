@@ -67,3 +67,10 @@ test('Google Maps-links: bestemming, vervoer en geen vertrekpunt', () => {
   const u = new URL(C.google([46.06746, 7.77451], 'transit')), q = u.searchParams; eq.equal(u.origin + u.pathname, 'https://www.google.com/maps/dir/'); eq.equal(q.get('destination'), '46.06746,7.77451'); eq.equal(q.get('travelmode'), 'transit'); eq.equal(q.get('origin'), null);
   eq.equal(new URL(C.googleKaart([46.4, 8.1])).searchParams.get('center'), '46.40000,8.10000');
 });
+test('voorstel: open, niet zwaar, weinig piste, op tijd en niet steeds hetzelfde', () => {
+  const x = (id, o) => ({ t: { id }, st: 'open', lift: true, zwaarte: 'makkelijk', piste: 0, zon: 1, start: 1, eind: 5, ...o }), v = (l, g) => { const r = C.voorstel(l, g); return r && r.t.id + (r.morgen ? '!' : ''); };
+  eq.equal(v([x('a', { st: 'dicht' }), x('b', { st: '' }), x('c', { zwaarte: 'zwaar' }), x('d', { piste: 600 }), x('e', { lift: false }), x('f')]), 'f');
+  eq.equal(v([x('a', { st: '' })]), null); eq.equal(v([]), null); eq.equal(v([x('a', { zwaarte: 'middel' }), x('b')]), 'b'); eq.equal(v([x('a', { zwaarte: 'middel' }), x('b')], ['b']), 'a'); eq.equal(v([x('a'), x('b')], ['a', 'b']), 'a'); eq.equal(v([x('a'), x('b', { zon: 2 })]), 'b');
+  eq.equal(v([x('a', { start: 9, st: '' }), x('b', { start: 9, zwaarte: 'zwaar' })]), 'a!');
+});
+test('berichtje naar familie', () => { const t = C.berichtje([46.4, 8.1], '11:05', 'Promenade'); eq.ok(/Alles goed/.test(t) && /11:05/.test(t) && /Promenade/.test(t) && t.endsWith('q=46.40000,8.10000')); });

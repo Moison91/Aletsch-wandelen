@@ -36,3 +36,7 @@ Winterwandelpaden: ASTRA, SchweizMobil en kanton Wallis via geo.admin.ch (31-10-
 - Rundweg Zermatt (835) ontbreekt bewust: ruim 400 m loopt over een straat waar ook skiërs afdalen.
 
 **Google Maps**: knoppen met gewone links (geen sleutel, geen kosten) voor de treinreis en de gewone weg in het dal. Alleen naar stations en plekken onder 1600 m, want Google kent de pistes niet. Het huis gaat nooit mee in een link.
+
+## Opzet van de schermen
+
+Steeds één vraag met een paar grote antwoorden. Begin: één voorstel (`C.voorstel`: open gemeld, niet zwaar, hoogstens 200 m piste, lift rijdt, ruim op tijd) en drie knoppen. Na "Deze wandeling doen we" loopt `dagscherm()` de stappen af (`stappen(t)`: station, trein, lift, pad, terug, huis). Keuze en stap staan in `wandel:dag` op de telefoon, tot het eind van de dag. Waarschuwingen (piste, dicht, te laat) staan in `letop()` en blijven altijd zichtbaar.
