@@ -1,7 +1,7 @@
 /* Scherm van Aletsch Wandelen. Alle rekenlogica staat in core.js. */
 (function () {
 'use strict';
-const C = window.Core, $ = i => document.getElementById(i), VERSIE = 9;
+const C = window.Core, $ = i => document.getElementById(i), VERSIE = 10;
 const STATUS = 'https://raw.githubusercontent.com/Moison91/Aletsch-wandelen/status/status.json', BERICHT = 'https://www.aletscharena.ch/hier-jetzt/live/statusbericht/statusbericht-winter';
 const MID = [46.395, 8.075], ALL = [[46.375, 8.018], [46.424, 8.145], [46.400, 8.085], [46.365, 8.045]], BAHN = '+41 27 928 41 41';
 
@@ -243,7 +243,7 @@ function stappen(t) {
 }
 /* Hoe laat de deur uit om de trein te halen, met daaronder de vertrektijden. */
 function vertrekBord(A, W) {
-  const box = h('div'), wat = A.met || 'trein', op = l => { const a = W && C.vertrekAdvies(l, W.sec, Date.now()); box.replaceChildren(...(a ? [h('div', { class: 'idee weg' }, h('b', null, a.nu ? 'Ga nu weg' : 'Ga om ' + clock(a.ga) + ' weg'), h('small', null, 'Dan halen jullie rustig de ' + wat + ' van ' + clock(a.trein.weg) + '.'))] : [])); };
+  const box = h('div'), wat = A.met || 'trein', op = l => { const a = W && C.vertrekAdvies(l, W.sec, Date.now()); box.replaceChildren(...(a ? [h('div', { class: 'idee weg' }, h('b', null, a.nu ? 'Ga nu weg' : 'Ga om ' + clock(a.ga) + ' weg'), h('small', null, 'Dan halen jullie rustig de ' + (a.trein.met[0] || wat) + ' van ' + clock(a.trein.weg) + '.'))] : [])); };
   const lijst_ = ritLijst('Fiesch', A.trein, 3, op);
   return [box, !W && !set.huis && !echteMe() && h('div', { class: 'note' }, 'Stel jullie huis in. Dan zegt de app hoe laat jullie weg moeten.', btn('alt', 'home', 'Stel jullie huis in', () => huisKeuze(dagscherm))), h('h3', null, A.met ? 'Volgende bussen' : 'Volgende treinen'), lijst_];
 }
@@ -440,10 +440,16 @@ function laatsteBord(van) {
   const box = h('div'), teken = x => { if (!x) return; if (x.fout) return box.replaceChildren(h('small', null, 'Laatste rit terug: niet bekend. Kijk op het bord op het station.')); const wat = x.bus ? 'bus' : 'trein', over = x.weg - Date.now(); box.replaceChildren(h('div', { class: 'note' + (over < 0 ? ' r' : over < 54e5 ? ' w' : '') }, h('b', null, over < 0 ? 'De laatste ' + wat + ' terug is al geweest. ' : 'Laatste ' + wat + ' terug: ' + clock(x.weg) + '. '), over < 0 ? 'Die ging om ' + clock(x.weg) + '. Vraag hulp op het station of in een hotel.' : over < 54e5 ? 'Ga nu naar het station.' : 'Neem liever een eerdere.')); };
   teken(laatste(van, teken)); return box;
 }
+/* Welke trein of bus, welke kant op, waar staan, en waar overstappen. */
+function ritUitleg(r) {
+  const plek = d => d.spoor ? h('span', { class: 'spoor' }, (d.bus ? 'Halte ' : 'Spoor ') + d.spoor) : null, kort = n => n.replace(/,.*| VS$/g, ''), D_ = r.delen || []; // oude bewaarde tijden hebben nog geen delen
+  if (!D_.length) return 'Aankomst ' + clock(r.aan);
+  return [D_.map((d, i) => h('span', { class: 'deel' }, i > 0 && ['Stap in ' + kort(d.van) + ' over. Om ' + clock(d.weg) + (d.laat > 0 ? ' (' + d.laat + ' min later)' : '') + ':', h('br')], h('b', null, d.lijn), d.naar && [' richting ', h('b', null, d.naar)], h('br'), plek(d), d.bus ? (d.spoor ? ' ' : 'Halte ') + (/Bahnhof$/.test(d.van) ? 'bij het station' : d.van) : !d.spoor && 'Spoor niet bekend. Kijk op het bord.')), h('span', { class: 'deel' }, 'Aankomst ' + clock(r.aan))];
+}
 function ritLijst(van, naar, n = 3, op) {
   const box = h('div', { 'data-rit': van + '>' + naar }), k = van + '>' + naar;
   const teken = x => { const l = x && x.r ? x.r.filter(r => r.weg + r.laat * 6e4 > Date.now() - 3e4).slice(0, n) : [];
-    if (op) op(l); box.replaceChildren(...(l.length ? [...l.map(r => h('div', { class: 'rit' }, h('b', null, r.uitval ? h('s', null, clock(r.weg)) : clock(r.weg)), h('small', null, r.uitval ? h('span', { class: 'laat' }, 'Rijdt niet. ') : r.laat > 0 ? h('span', { class: 'laat' }, r.laat + ' min later. ') : '', (r.met[0] === 'bus' ? 'Bus' : 'Trein') + (r.richting ? ' naar ' + r.richting : '') + (r.spoor && r.met[0] !== 'bus' ? ', spoor ' + r.spoor : '') + '. Aankomst ' + clock(r.aan) + (r.over ? ', ' + r.over + ' keer overstappen' : '')))), Date.now() - x.at > 3e5 && h('small', { class: 'laat' }, 'Opgehaald om ' + clock(x.at) + '. Vertraging sindsdien is niet bekend.')].filter(Boolean) : [h('p', { class: 'note' }, x && x.fout ? 'De tijden zijn nu niet op te halen. Kijk op het bord op het station.' : x ? 'Geen vertrektijden gevonden. Kijk op het bord op het station.' : 'Tijden ophalen…')])); };
+    if (op) op(l); box.replaceChildren(...(l.length ? [...l.map(r => h('div', { class: 'rit' }, h('b', null, r.uitval ? h('s', null, clock(r.weg)) : clock(r.weg)), h('small', null, r.uitval ? h('span', { class: 'laat' }, 'Rijdt niet. ') : r.laat > 0 ? h('span', { class: 'laat' }, r.laat + ' min later. ') : '', ritUitleg(r)))), Date.now() - x.at > 3e5 && h('small', { class: 'laat' }, 'Opgehaald om ' + clock(x.at) + '. Vertraging sindsdien is niet bekend.')].filter(Boolean) : [h('p', { class: 'note' }, x && x.fout ? 'De tijden zijn nu niet op te halen. Kijk op het bord op het station.' : x ? 'Geen vertrektijden gevonden. Kijk op het bord op het station.' : 'Tijden ophalen…')])); };
   let x = TR.get(k) || load('rit:' + k); teken(x);
   if (!x || Date.now() - x.at > 6e4 || x.fout) json('https://transport.opendata.ch/v1/connections?from=' + encodeURIComponent(van) + '&to=' + encodeURIComponent(naar) + '&limit=' + (n + 2)).then(j => { const v = { at: Date.now(), r: C.ritten(j) }; TR.set(k, v); save('rit:' + k, v); teken(v); }).catch(() => teken(x && x.r && x.r.some(r => r.weg > Date.now()) ? x : { fout: 1 }));
   return naar === 'Fiesch' ? h('div', null, box, laatsteBord(van)) : box;

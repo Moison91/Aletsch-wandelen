@@ -189,9 +189,14 @@ function voortgang(line, p, prev = null) {
   const hit = best && best.d < 60 ? best : any || { d: Infinity, at: 0 }; return { d: hit.d, at: hit.at, rest: Math.max(0, run - hit.at) };
 }
 /* Vertrektijden van transport.opendata.ch, kort gemaakt. */
+/* Eén trein of bus binnen een reis: nummer, eindbestemming, en waar en hoe laat je instapt. */
+function deel(x) {
+  const j = x.journey, d = x.departure || {}, bus = /^B/.test(j.category || ''), nr = String(j.number || '');
+  return { bus, lijn: /^\d{1,3}$/.test(nr) ? (bus ? 'Bus ' + nr : (j.category || '') + nr) : bus ? 'Bus' : 'Trein', naar: j.to || '', weg: Date.parse(d.departure), spoor: d.prognosis && d.prognosis.platform || d.platform || '', van: d.station && d.station.name || '', laat: d.delay || 0 };
+}
 function ritten(json) {
   return ((json && json.connections) || []).map(c => { const f = c.from || {}, t = c.to || {}, s = (c.sections || []).filter(x => x.journey), v = s[0] && s[0].journey;
-    return { lopen: !!((c.sections || [])[0] && !c.sections[0].journey), weg: Date.parse(f.departure), aan: Date.parse(t.arrival), laat: f.delay || 0, spoor: f.prognosis && f.prognosis.platform || f.platform || '', over: c.transfers || 0, met: s.map(x => /^B/.test(x.journey.category || '') ? 'bus' : 'trein'), richting: v ? v.to : '', lijn: v ? [v.category, v.number].join(' ').trim() : '', uitval: s.some(x => x.journey.cancelled || (x.departure || {}).cancelled) }; }).filter(r => r.weg && r.aan);
+    return { lopen: !!((c.sections || [])[0] && !c.sections[0].journey), weg: Date.parse(f.departure), aan: Date.parse(t.arrival), laat: f.delay || 0, spoor: f.prognosis && f.prognosis.platform || f.platform || '', over: c.transfers || 0, met: s.map(x => /^B/.test(x.journey.category || '') ? 'bus' : 'trein'), richting: v ? v.to : '', delen: s.map(deel), lijn: v ? [v.category, v.number].join(' ').trim() : '', uitval: s.some(x => x.journey.cancelled || (x.departure || {}).cancelled) }; }).filter(r => r.weg && r.aan);
 }
 
 /* Hoe laat de deur uit? Looptijd plus vijf minuten speling, naar beneden afgerond op vijf minuten. Vertraging telt niet mee: die kan inlopen. */

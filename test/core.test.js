@@ -86,3 +86,7 @@ test('laatste rit terug: geen uitval, liever zonder eerst lopen', () => {
   eq.equal(C.laatsteTerug([{ weg: 1 }, { weg: 3 }, { weg: 4, uitval: true }, { weg: 5, lopen: true }]).weg, 3); eq.equal(C.laatsteTerug([{ weg: 5, lopen: true }]).weg, 5); eq.equal(C.laatsteTerug([]), null);
   const T = Date.UTC(2027, 0, 15, 14, 6); eq.equal(C.kwartier(T), Date.UTC(2027, 0, 15, 14, 0));
 });
+test('reis met overstap: nummer, richting, spoor en bushalte', () => {
+  const s = (category, number, to, platform, name) => ({ journey: { category, number, to }, departure: { departure: '2027-01-04T10:55:00+0100', platform, station: { name } } }), l = C.ritten({ connections: [{ from: { departure: '2027-01-04T10:55:00+0100' }, to: { arrival: '2027-01-04T13:00:00+0100' }, transfers: 1, sections: [s('R', '43', 'Visp', '1', 'Fiesch'), { walk: {} }, s('B', '651', 'Fieschertal, Dorfplatz', 'A', 'Fiesch, Bahnhof'), s('R', '000233', 'Zermatt', null, 'Visp')] }] })[0].delen;
+  eq.deepEqual(l.map(x => [x.lijn, x.naar, x.spoor, x.van, x.bus]), [['R43', 'Visp', '1', 'Fiesch', false], ['Bus 651', 'Fieschertal, Dorfplatz', 'A', 'Fiesch, Bahnhof', true], ['Trein', 'Zermatt', '', 'Visp', false]]);
+});

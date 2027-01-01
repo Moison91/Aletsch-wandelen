@@ -46,3 +46,5 @@ Steeds één vraag met een paar grote antwoorden. Begin: één voorstel (`C.voor
 **Huis instellen**: in de app (`huisKeuze()`) met een adres (swisstopo SearchServer), een tik op de kaart of de eigen plek. Alleen in `localStorage`. Een link met `#thuis=lat,lon` telt één keer.
 
 **Op tijd weg en terug**: `vertrekAdvies()` rekent uit hoe laat je de deur uit moet, `laatste()` haalt de laatste trein of bus terug van vandaag op (transport.opendata.ch). Die telt mee in `eindtijd()`, die naar beneden afrondt op een kwartier. De eerste keer vraagt `welkom()` naar huis, plek en voorlezen.
+
+**Vertrektijden**: `ritUitleg()` toont per trein of bus het nummer, de eindbestemming, het spoor of de halte en de overstap. Geeft de dienstregeling geen spoor, dan staat dat er eerlijk bij.
