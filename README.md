@@ -44,3 +44,5 @@ Steeds één vraag met een paar grote antwoorden. Begin: één voorstel (`C.voor
 **Kaart in het dorp**: vanaf zoom 14 tekenen we eigen straten met namen (`straten.json`, werkt zonder bereik), vanaf zoom 15 ligt daar de scherpe winterkaart van swisstopo op. De blauwe stippellijn is de weg over straat naar het begin van een pad (`aanloop()`, onderweg `naarBegin()`).
 
 **Huis instellen**: in de app (`huisKeuze()`) met een adres (swisstopo SearchServer), een tik op de kaart of de eigen plek. Alleen in `localStorage`. Een link met `#thuis=lat,lon` telt één keer.
+
+**Op tijd weg en terug**: `vertrekAdvies()` rekent uit hoe laat je de deur uit moet, `laatste()` haalt de laatste trein of bus terug van vandaag op (transport.opendata.ch). Die telt mee in `eindtijd()`, die naar beneden afrondt op een kwartier. De eerste keer vraagt `welkom()` naar huis, plek en voorlezen.

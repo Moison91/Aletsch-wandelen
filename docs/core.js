@@ -191,9 +191,16 @@ function voortgang(line, p, prev = null) {
 /* Vertrektijden van transport.opendata.ch, kort gemaakt. */
 function ritten(json) {
   return ((json && json.connections) || []).map(c => { const f = c.from || {}, t = c.to || {}, s = (c.sections || []).filter(x => x.journey), v = s[0] && s[0].journey;
-    return { weg: Date.parse(f.departure), aan: Date.parse(t.arrival), laat: f.delay || 0, spoor: f.prognosis && f.prognosis.platform || f.platform || '', over: c.transfers || 0, met: s.map(x => /^B/.test(x.journey.category || '') ? 'bus' : 'trein'), richting: v ? v.to : '', lijn: v ? [v.category, v.number].join(' ').trim() : '', uitval: s.some(x => x.journey.cancelled || (x.departure || {}).cancelled) }; }).filter(r => r.weg && r.aan);
+    return { lopen: !!((c.sections || [])[0] && !c.sections[0].journey), weg: Date.parse(f.departure), aan: Date.parse(t.arrival), laat: f.delay || 0, spoor: f.prognosis && f.prognosis.platform || f.platform || '', over: c.transfers || 0, met: s.map(x => /^B/.test(x.journey.category || '') ? 'bus' : 'trein'), richting: v ? v.to : '', lijn: v ? [v.category, v.number].join(' ').trim() : '', uitval: s.some(x => x.journey.cancelled || (x.departure || {}).cancelled) }; }).filter(r => r.weg && r.aan);
 }
 
+/* Hoe laat de deur uit? Looptijd plus vijf minuten speling, naar beneden afgerond op vijf minuten. Vertraging telt niet mee: die kan inlopen. */
+function vertrekAdvies(l, sec, nu) {
+  for (const x of l) { if (x.uitval) continue; const ga = Math.floor((x.weg - sec * 1000 - 3e5) / 3e5) * 3e5; if (ga >= nu - 12e4) return { ga, trein: x, nu: ga <= nu + 18e4 }; } return null;
+}
+/* De laatste rit terug. Liever een waar je niet eerst naar een andere halte hoeft te lopen. */
+function laatsteTerug(l) { const g = l.filter(x => !x.uitval), d = g.filter(x => !x.lopen); return (d.length ? d : g).reduce((a, x) => !a || x.weg > a.weg ? x : a, null); }
+const kwartier = t => Math.floor(t / 9e5) * 9e5; // veilige kant: altijd vroeger
 /* Links naar Google Maps, zonder sleutel. Zonder vertrekpunt: Google neemt zelf de plek van de telefoon. */
 const plekTekst = p => encodeURIComponent(p[0].toFixed(5) + ',' + p[1].toFixed(5));
 const google = (p, hoe) => 'https://www.google.com/maps/dir/?api=1&destination=' + plekTekst(p) + '&travelmode=' + hoe;
@@ -209,6 +216,6 @@ const berichtje = (p, tijd, naam) => ['Alles goed! We zijn nu hier (' + tijd + '
 function adressen(q, l) {
   const nr = (/\s(\d+\s?[a-z]?)(?=\s|$)/i.exec(q) || [])[1], n = l.filter((x, i, a) => norm(x.n).slice(0, 2) === norm(q).slice(0, 2) && a.findIndex(y => y.n === x.n) === i), juist = nr ? n.filter(x => norm((/\s(\d+\s?[a-z]?)\s/i.exec(x.n) || [])[1]) === norm(nr)) : []; return (juist.length ? juist : n).slice(0, 4);
 }
-const api = { adressen, dag, voorstel, berichtje, google, googleKaart, dist, key, length, terrain, project, nearestOn, at, smooth, sky, station, bearing, sun, sunny, norm, sec, duur, zwaarte, liftStatus, dekking, padStatus, laatsteRit, uiterlijk, zonOnder, hm, net, moe, bochten, rondje, hoogte, voortgang, ritten, VERS, LIFTNAAM };
+const api = { vertrekAdvies, laatsteTerug, kwartier, adressen, dag, voorstel, berichtje, google, googleKaart, dist, key, length, terrain, project, nearestOn, at, smooth, sky, station, bearing, sun, sunny, norm, sec, duur, zwaarte, liftStatus, dekking, padStatus, laatsteRit, uiterlijk, zonOnder, hm, net, moe, bochten, rondje, hoogte, voortgang, ritten, VERS, LIFTNAAM };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Core = api;
 })(typeof self !== 'undefined' ? self : this);

@@ -1,6 +1,6 @@
 // Verhoog VERSIE bij elke wijziging: dan halen telefoons de nieuwe bestanden op.
 // De ski-app (Aletsch Kompas, namen met "ak") staat op hetzelfde webadres. Deze app raakt alleen namen aan die met "wandel-" beginnen.
-const VERSIE = 'wandel-8', TEGELS = 'wandel-tegels', MAX = 2500;
+const VERSIE = 'wandel-9', TEGELS = 'wandel-tegels', MAX = 2500;
 const APP = ['./', 'style.css', 'core.js', 'drie.js', 'app.js', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'data/wandel.json', 'data/straten.json', 'data/trein.json', 'data/hoogte-trein.bin', 'data/hoogte.bin', 'data/horizon.bin', 'data/toppen.json', 'data/huizen.json', 'data/land.jpg', 'data/land2.jpg', 'data/relief.png',
   'vendor/maplibre-gl.js', 'vendor/maplibre-gl.css', 'vendor/barlow-latin-500-normal.woff2', 'vendor/barlow-latin-700-normal.woff2', 'vendor/barlow-condensed-latin-700-normal.woff2'];
 const vul = async (c, l) => { for (const u of l) await c.add(new Request(u, { cache: 'reload' })); };

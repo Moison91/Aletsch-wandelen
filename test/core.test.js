@@ -78,3 +78,11 @@ test('adres zoeken: juiste nummer, geen vreemde straten, geen dubbele', () => {
   const l = ['Furkastrasse 5 3984 Fiesch', 'Furkastrasse 50 3984 Fiesch', 'Furkastrasse 51 3984 Fiesch', 'Furkastrasse 51 3984 Fiesch', 'Schwand 5 3723 Kiental'].map(n => ({ n })), v = q => C.adressen(q, l).map(x => x.n.split(' ')[1]);
   eq.deepEqual(v('furkastrasse 5'), ['5']); eq.deepEqual(v('Furkastrasse 5 3984 Fiesch'), ['5']); eq.deepEqual(v('furkastrasse 51'), ['51']); eq.deepEqual(v('furkastrasse 9'), ['5', '50', '51']); eq.deepEqual(v('furkastrasse'), ['5', '50', '51']); eq.deepEqual(v('xyzstraat 5'), []);
 });
+test('op tijd weg: looptijd, speling, uitval en gemiste trein', () => {
+  const T = h => Date.UTC(2027, 0, 15, 10, h), l = [{ weg: T(5) }, { weg: T(35), uitval: true }, { weg: T(65) }], a = C.vertrekAdvies(l, 600, T(0));
+  eq.equal(a.trein.weg, T(65)); eq.equal(a.ga, T(50)); eq.equal(a.nu, false); eq.equal(C.vertrekAdvies(l, 600, T(49)).nu, true); eq.equal(C.vertrekAdvies(l, 600, T(56)), null); eq.equal(C.vertrekAdvies([], 600, T(0)), null);
+});
+test('laatste rit terug: geen uitval, liever zonder eerst lopen', () => {
+  eq.equal(C.laatsteTerug([{ weg: 1 }, { weg: 3 }, { weg: 4, uitval: true }, { weg: 5, lopen: true }]).weg, 3); eq.equal(C.laatsteTerug([{ weg: 5, lopen: true }]).weg, 5); eq.equal(C.laatsteTerug([]), null);
+  const T = Date.UTC(2027, 0, 15, 14, 6); eq.equal(C.kwartier(T), Date.UTC(2027, 0, 15, 14, 0));
+});
