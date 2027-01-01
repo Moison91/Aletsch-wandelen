@@ -40,3 +40,5 @@ Winterwandelpaden: ASTRA, SchweizMobil en kanton Wallis via geo.admin.ch (31-10-
 ## Opzet van de schermen
 
 Steeds één vraag met een paar grote antwoorden. Begin: één voorstel (`C.voorstel`: open gemeld, niet zwaar, hoogstens 200 m piste, lift rijdt, ruim op tijd) en drie knoppen. Na "Deze wandeling doen we" loopt `dagscherm()` de stappen af (`stappen(t)`: station, trein, lift, pad, terug, huis). Keuze en stap staan in `wandel:dag` op de telefoon, tot het eind van de dag. Waarschuwingen (piste, dicht, te laat) staan in `letop()` en blijven altijd zichtbaar.
+
+**Kaart in het dorp**: vanaf zoom 14 tekenen we eigen straten met namen (`straten.json`, werkt zonder bereik), vanaf zoom 15 ligt daar de scherpe winterkaart van swisstopo op. De blauwe stippellijn is de weg over straat naar het begin van een pad (`aanloop()`, onderweg `naarBegin()`).
