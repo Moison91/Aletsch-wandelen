@@ -34,3 +34,5 @@ Winterwandelpaden: ASTRA, SchweizMobil en kanton Wallis via geo.admin.ch (31-10-
 - **Dal bij Fiesch**: paden 302 en 304 van de officiële winterkaart, lijn uit OpenStreetMap.
 - Open of dicht is alleen bekend voor Täsch (Zermatt Tourismus). Voor Goms, Andermatt en het dal zegt de app eerlijk dat het niet bekend is.
 - Rundweg Zermatt (835) ontbreekt bewust: ruim 400 m loopt over een straat waar ook skiërs afdalen.
+
+**Google Maps**: knoppen met gewone links (geen sleutel, geen kosten) voor de treinreis en de gewone weg in het dal. Alleen naar stations en plekken onder 1600 m, want Google kent de pistes niet. Het huis gaat nooit mee in een link.

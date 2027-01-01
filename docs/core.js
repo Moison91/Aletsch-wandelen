@@ -194,6 +194,10 @@ function ritten(json) {
     return { weg: Date.parse(f.departure), aan: Date.parse(t.arrival), laat: f.delay || 0, spoor: f.prognosis && f.prognosis.platform || f.platform || '', over: c.transfers || 0, met: s.map(x => /^B/.test(x.journey.category || '') ? 'bus' : 'trein'), richting: v ? v.to : '', lijn: v ? [v.category, v.number].join(' ').trim() : '', uitval: s.some(x => x.journey.cancelled || (x.departure || {}).cancelled) }; }).filter(r => r.weg && r.aan);
 }
 
-const api = { dist, key, length, terrain, project, nearestOn, at, smooth, sky, station, bearing, sun, sunny, norm, sec, duur, zwaarte, liftStatus, dekking, padStatus, laatsteRit, uiterlijk, zonOnder, hm, net, moe, bochten, rondje, hoogte, voortgang, ritten, VERS, LIFTNAAM };
+/* Links naar Google Maps, zonder sleutel. Zonder vertrekpunt: Google neemt zelf de plek van de telefoon. */
+const plekTekst = p => encodeURIComponent(p[0].toFixed(5) + ',' + p[1].toFixed(5));
+const google = (p, hoe) => 'https://www.google.com/maps/dir/?api=1&destination=' + plekTekst(p) + '&travelmode=' + hoe;
+const googleKaart = (p, zoom = 15) => 'https://www.google.com/maps/@?api=1&map_action=map&center=' + plekTekst(p) + '&zoom=' + zoom;
+const api = { google, googleKaart, dist, key, length, terrain, project, nearestOn, at, smooth, sky, station, bearing, sun, sunny, norm, sec, duur, zwaarte, liftStatus, dekking, padStatus, laatsteRit, uiterlijk, zonOnder, hm, net, moe, bochten, rondje, hoogte, voortgang, ritten, VERS, LIFTNAAM };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Core = api;
 })(typeof self !== 'undefined' ? self : this);

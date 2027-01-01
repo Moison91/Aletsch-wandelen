@@ -63,3 +63,7 @@ test('status van de paden bij Täsch', () => {
   const { zermatt } = require('../tools/status.js'), p = s => 'x,"Täsch-Randa (n° 131)","Täsch-Randa (Nr. 131)","Täsch-Randa (No. 131)","' + s + '","false","Rondje (No. 132)","Geschlossen"';
   eq.equal(zermatt(p('Geöffnet'), 131), 'open'); eq.equal(zermatt(p('Geschlossen'), 131), 'dicht'); eq.equal(zermatt(p('Unbekannt'), 131), ''); eq.equal(zermatt('', 131), '');
 });
+test('Google Maps-links: bestemming, vervoer en geen vertrekpunt', () => {
+  const u = new URL(C.google([46.06746, 7.77451], 'transit')), q = u.searchParams; eq.equal(u.origin + u.pathname, 'https://www.google.com/maps/dir/'); eq.equal(q.get('destination'), '46.06746,7.77451'); eq.equal(q.get('travelmode'), 'transit'); eq.equal(q.get('origin'), null);
+  eq.equal(new URL(C.googleKaart([46.4, 8.1])).searchParams.get('center'), '46.40000,8.10000');
+});

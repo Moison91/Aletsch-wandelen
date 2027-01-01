@@ -1,7 +1,7 @@
 /* Scherm van Aletsch Wandelen. Alle rekenlogica staat in core.js. */
 (function () {
 'use strict';
-const C = window.Core, $ = i => document.getElementById(i), VERSIE = 4;
+const C = window.Core, $ = i => document.getElementById(i), VERSIE = 5;
 const STATUS = 'https://raw.githubusercontent.com/Moison91/Aletsch-wandelen/status/status.json', BERICHT = 'https://www.aletscharena.ch/hier-jetzt/live/statusbericht/statusbericht-winter';
 const MID = [46.395, 8.075], ALL = [[46.375, 8.018], [46.424, 8.145], [46.400, 8.085], [46.365, 8.045]], BAHN = '+41 27 928 41 41';
 
@@ -36,6 +36,11 @@ const row = (d, t, sub, onclick, cls = 'row') => h(onclick ? 'button' : 'div', {
 const terug = (f, t = 'Terug') => btn('terug', 'back', t, f);
 const kop = (t, sub) => h('div', { class: 'head' }, h('div', null, h('h1', null, t), sub && h('small', null, sub)));
 const naarbuiten = (t, href, icon) => h('a', { class: 'alt', href, target: '_blank', rel: 'noopener' }, icon && ico(icon), t);
+/* Google Maps voor de gewone weg en de trein. Nooit naar een plek boven op de berg: Google kent de pistes en de winterpaden niet. Het huis gaat nooit mee in de link. */
+const googleReis = (p, t = 'Navigeer met Google Maps') => p && [naarbuiten(t, C.google(p, 'transit'), 'trein'), h('small', null, 'Google Maps brengt je naar het station. Open daarna deze app weer voor het winterpad: dat kent Google niet goed.')];
+const googleKaart = (p, t) => naarbuiten(t, C.googleKaart(p), 'gps');
+const HALTEPLEK = { 'Mörel': [46.35621, 8.04714], 'Bettmeralp Talstation': [46.37116, 8.07652], 'Brig Bahnhofplatz': [46.31943, 7.9881], Zermatt: [46.024, 7.74784], 'Fürgangen-Bellwald Talstation': [46.41189, 8.15232] };
+const halteplek = n => HALTEPLEK[n] || (Object.values(PLEK).find(x => x.trein === n && !x.lift.length) || {}).p;
 const bel = (n, t, sub) => h('a', { class: 'row', href: 'tel:' + n.replace(/\s/g, '') }, disc('phone'), h('div', null, h('b', null, t), h('small', null, sub || n)));
 
 /* ---------- plaatsen en liften ---------- */
@@ -208,7 +213,7 @@ function zonTot(t) { const punten = [.15, .35, .5, .65, .85].map(f => C.at(t.c, 
 function ander(k, g) { // officieel pad dat niet op onze kaart staat
   const S = STREEK[k]; tab = 'wandelen'; view = 'ander' + g.naam; vouw(false); draw();
   show(terug(() => streek(k), S.naam), kop(g.naam, g.tekst), padBord({ dek: g.dek || [] }), h('div', { class: 'nums' }, [[String(g.km).replace('.', ',') + ' km', 'lang'], ['± ' + lang(C.duur(g)), 'in rustig tempo'], [g.up + ' m', 'omhoog'], [g.down + ' m', 'omlaag']].map(([a, b]) => h('div', null, h('b', null, a), h('small', null, b)))),
-    h('div', { class: 'note' }, h('b', null, 'Dit pad staat niet op onze kaart. '), 'De app kan je hier dus niet de weg wijzen. Volg de roze bordjes. ', S.noot, ' ', vraagNa({ streek: k })), naarbuiten('Bekijk het pad op de officiële site', g.url), h('h2', null, 'Trein erheen'), ritLijst('Fiesch', g.van), h('h2', null, 'Trein terug'), ritLijst(g.naar, 'Fiesch'));
+    h('div', { class: 'note' }, h('b', null, 'Dit pad staat niet op onze kaart. '), 'De app kan je hier dus niet de weg wijzen. Volg de roze bordjes. ', S.noot, ' ', vraagNa({ streek: k })), naarbuiten('Bekijk het pad op de officiële site', g.url), h('h2', null, 'Trein erheen'), ritLijst('Fiesch', g.van), googleReis(halteplek(g.van)), h('h2', null, 'Trein terug'), ritLijst(g.naar, 'Fiesch'), googleReis(STATION, 'Terug met Google Maps'));
 }
 
 /* ---------- onderweg ---------- */
@@ -267,11 +272,12 @@ function loop(doel, houd) { // doel: 'huis', 'station', 'pad' of een plek uit de
   const huis = doel === 'huis', p = huis ? set.huis : doel === 'station' ? PLEK[stationBij(vertrek().p)].p : doel === 'pad' ? D.paden.find(t => t.id === 'fieschertal').c[0] : doel.p, titel = huis ? 'Naar huis' : doel === 'station' ? (stationBij(vertrek().p) === 'fiesch' ? 'Naar het station en de lift' : 'Naar station ' + PLEK[stationBij(vertrek().p)].naam) : doel === 'pad' ? 'Naar het pad langs de beek' : 'Naar ' + doel.n;
   const van = vertrek(huis && 'huis'), x = C.moe(G, van.p, { dicht: dichtTraject }).naar(p, 150);
   if (!x && huis && stationBij(van.p) !== 'fiesch') return naarhuis(stationBij(van.p)); // te ver om te lopen: eerst met de trein
-  plan(x && straatRoute(x, titel, ''), titel, van, () => loop(doel, true));
+  plan(x && straatRoute(x, titel, ''), titel, van, () => loop(doel, true), huis ? null : p);
 }
-function plan(r, titel, van, opnieuw) {
-  tab = 'wandelen'; view = 'plan' + titel; vouw(false); if (!r) { return show(terug(buurt), kop(titel), h('div', { class: 'note w' }, 'Hier vind ik geen weg over straten en paden die we kennen.')); }
-  show(terug(buurt), kop(titel, 'Vanaf ' + van.n), h('div', { class: 'nums' }, [[km(r.m), 'lang'], ['± ' + lang(r.sec), 'in rustig tempo'], [r.up + ' m', 'omhoog'], [r.down + ' m', 'omlaag']].map(([a, b]) => h('div', null, h('b', null, a), h('small', null, b)))), btn('big', 'walk', 'Start', () => begin(r)), btn('alt', 'play', 'Eerst oefenen, zonder te lopen', () => begin(r, true)), !echteMe() && btn('alt', 'gps', 'Vertrek van waar ik nu ben', () => gpsOn(() => { if (!inDorp(me.p)) say('Je bent nu niet in een dorp dat we kennen. Ik reken daarom vanaf ' + van.n + '.'); opnieuw(); })),
+function plan(r, titel, van, opnieuw, doel) {
+  const laag = p => { const e = ele(p); return e != null && e < 1600; }, google = doel && laag(doel) && laag(van.p) && naarbuiten('Liever met Google Maps', C.google(doel, 'walking'), 'walk');
+  tab = 'wandelen'; view = 'plan' + titel; vouw(false); if (!r) { return show(terug(buurt), kop(titel), h('div', { class: 'note w' }, 'Hier vind ik geen weg over straten en paden die we kennen.'), google); }
+  show(terug(buurt), kop(titel, 'Vanaf ' + van.n), h('div', { class: 'nums' }, [[km(r.m), 'lang'], ['± ' + lang(r.sec), 'in rustig tempo'], [r.up + ' m', 'omhoog'], [r.down + ' m', 'omlaag']].map(([a, b]) => h('div', null, h('b', null, a), h('small', null, b)))), btn('big', 'walk', 'Start', () => begin(r)), btn('alt', 'play', 'Eerst oefenen, zonder te lopen', () => begin(r, true)), google, !echteMe() && btn('alt', 'gps', 'Vertrek van waar ik nu ben', () => gpsOn(() => { if (!inDorp(me.p)) say('Je bent nu niet in een dorp dat we kennen. Ik reken daarom vanaf ' + van.n + '.'); opnieuw(); })),
     r.smal > 15 && h('div', { class: 'note w' }, h('b', null, 'Let op je voeten. '), 'Ongeveer ' + km(r.smal) + ' gaat over een trap of paadje. Daar kan sneeuw of ijs liggen.'), r.druk > 40 && h('div', { class: 'note' }, 'Ongeveer ' + km(r.druk) + ' loopt langs een drukkere weg. We weten niet of daar overal een stoep is.'), h('div', { class: 'note' }, 'We weten niet welke straten sneeuwvrij of glad zijn.'),
     h('h2', null, 'Zo loop je'), r.bochten.length ? r.bochten.map(([m, k, s]) => row(disc(k), 'Na ' + km(m) + ' ' + k + 'af', s)) : h('p', null, 'Volg de roze lijn, bijna steeds rechtdoor.'));
   draw(); if (V) V.route(r.line); fit(r.line);
@@ -282,7 +288,7 @@ function buurt() {
   show(terug(home), kop(fi ? 'Lopen vanaf huis' : 'Lopen in ' + PLEK[hier].naam, 'Afstanden vanaf ' + van.n), !set.huis && h('div', { class: 'note' }, h('b', null, 'De app weet nog niet waar jullie slapen. '), 'Tik hieronder als je in het huis bent. Dat blijft alleen op deze telefoon.', btn('big blauw', 'home', 'Ik ben nu in ons huis', () => zetHuis(buurt))), set.huis && m && C.dist(m.p, set.huis) > 60 && naarHuis(),
     rij('trein', fi ? 'Station en lift' : 'Station ' + PLEK[hier].naam, ver(PLEK[hier].p), () => loop('station')), fi && rij('walk', 'Begin van het pad naar Fieschertal', ver(D.paden.find(t => t.id === 'fieschertal').c[0]), () => loop('pad')),
     h('h2', null, 'Rondje door de buurt'), [[1000, 'Kort rondje'], [2000, 'Langer rondje']].map(([L, t]) => rij('walk', t, 'Ongeveer ' + km(L), () => { const v = vertrek(), x = C.rondje(G, v.p, L, ele), r = x && straatRoute(x, t, '', 'rond'); plan(r, t, v, buurt); })),
-    doelen.length > 0 && [h('h2', null, 'Winkels en meer'), h('small', null, 'We weten niet of ze nu open zijn.')], doelen.map(([d]) => rij(d.s === 'place_of_worship' ? 'flag' : 'tas', d.n, DOELNAAM[d.s] + '. ' + ver(d.p), () => loop(d))), eten.length > 0 && [h('h2', null, 'Eten en drinken'), eten.map(([k]) => rij('eten', k.n, ver(k.p), () => loop(k), 'eten'))]); fit([van.p, PLEK[hier].p]);
+    doelen.length > 0 && [h('h2', null, 'Winkels en meer'), h('small', null, 'We weten niet of ze nu open zijn.')], doelen.map(([d]) => rij(d.s === 'place_of_worship' ? 'flag' : 'tas', d.n, DOELNAAM[d.s] + '. ' + ver(d.p), () => loop(d))), eten.length > 0 && [h('h2', null, 'Eten en drinken'), eten.map(([k]) => rij('eten', k.n, ver(k.p), () => loop(k), 'eten'))], h('h2', null, 'Gewone kaart'), googleKaart(PLEK[hier].p, 'Open Google Maps van ' + PLEK[hier].naam)); fit([van.p, PLEK[hier].p]);
 }
 function zetHuis(na) { gpsOn(() => { if (!me || me.acc > 80) return say('Je plek is nog niet precies genoeg. Wacht even bij het raam of buiten en probeer het opnieuw.'); set.huis = me.p.map(x => +x.toFixed(5)); keep(); draw(); say('Opgeslagen. Dit is jullie huis.'); na(); }); }
 
@@ -306,7 +312,7 @@ function reis(van, naar) { // altijd vanuit of terug naar Fiesch
   if (P === PLEK.fiesch) return [lopen('Loop naar de oude talstation in Fiesch', 'Bij de grote parkeerplaats, ongeveer 5 minuten lopen vanaf het station. Daar begint het pad.'), btn('alt', 'walk', 'Wijs me de weg erheen', () => loop('pad'))];
   if (heen && P.trein) uit.push(lopen('Loop naar het station van Fiesch')); if (heen) { uit.push(trein, ...P.lift.map((l, i) => liftStap(l, false, i === P.lift.length - 1 ? P.tip : null))); if (!P.trein) uit.unshift(lopen('Loop naar het station van Fiesch', 'De lift vertrekt naast het station.')); }
   else { uit.push(...P.lift.slice().reverse().map((l, i) => liftStap(l, true, i ? null : P.tip)), trein, lopen('Loop van station Fiesch naar huis', null)); }
-  return uit.filter(Boolean).concat(heen ? [btn('alt', 'walk', 'Wijs me de weg naar het station', () => loop('station'))] : [naarHuis()].filter(Boolean));
+  return uit.filter(Boolean).concat(P.trein && (heen || !P.lift.length) ? googleReis(heen ? halteplek(P.trein) : STATION, heen ? undefined : 'Terug met Google Maps') : []).concat(heen ? [btn('alt', 'walk', 'Wijs me de weg naar het station', () => loop('station'))] : [naarHuis()].filter(Boolean));
 }
 const DOEL = [['fiescheralp', 'Fiescheralp', 'Lift naast het station van Fiesch'], ['bettmeralp', 'Bettmeralp', 'Trein en lift'], ['riederalp', 'Riederalp', 'Trein en lift'], ['Brig Bahnhofplatz', 'Brig', 'Trein, winkels en oude stad'], ['Zermatt', 'Zermatt', 'Trein, dorp en uitzicht op de Matterhorn. Ruim twee uur.'], ['Fürgangen-Bellwald Talstation', 'Bellwald', 'Trein naar Fürgangen, dan de lift. Van die lift hebben we geen status.']];
 function reizen() {
@@ -322,7 +328,7 @@ function stations(kies, weg) { view = 'stations'; show(terug(weg), kop('Welk sta
 let terugweg = false;
 function tocht(k, t, houd) {
   tab = 'reis'; view = 'tocht' + k; if (!houd) terugweg = false; vouw(false); const keus = h('div', { class: 'keus' }, [[false, 'Erheen'], [true, 'Terug naar Fiesch']].map(([v, x]) => btn('', null, x, () => { terugweg = v; tocht(k, t, true); }, { 'aria-pressed': String(terugweg === v) })));
-  show(terug(reizen), kop(t), keus, PLEK[k] ? (terugweg ? reis(k, 'fiesch') : reis('fiesch', k)) : terugweg ? [ritLijst(k, 'Fiesch', 5), naarHuis()] : ritLijst('Fiesch', k, 5), h('small', { style: 'margin-top:12px' }, 'Treintijden: transport.opendata.ch.'));
+  show(terug(reizen), kop(t), keus, PLEK[k] ? (terugweg ? reis(k, 'fiesch') : reis('fiesch', k)) : terugweg ? [ritLijst(k, 'Fiesch', 5), googleReis(STATION, 'Terug met Google Maps'), naarHuis()] : [ritLijst('Fiesch', k, 5), googleReis(halteplek(k))], h('small', { style: 'margin-top:12px' }, 'Treintijden: transport.opendata.ch.'));
 }
 function liftInfo(id) {
   if (R && R.nav) return; tab = 'reis'; view = 'lift' + id; vouw(false); const l = D.liften.find(x => x.id === id), t = C.laatsteRit(id);
@@ -420,7 +426,7 @@ function instellingen() {
   tab = 'wandelen'; view = 'instel'; vouw(false); const huisHier = () => zetHuis(() => { if (view === 'instel') instellingen(); });
   show(terug(home), kop('Instellingen en uitleg'), h('h2', null, 'Waar slapen jullie?'), h('p', null, set.huis ? 'Jullie huis staat op de kaart. Dat weet alleen deze telefoon.' : 'Nog niet ingesteld. Tik hieronder als je in het huis bent.'), btn('alt', 'home', set.huis ? 'Ander huis: ik ben er nu' : 'Ik ben nu in ons huis', huisHier),
     h('h2', null, 'Voorlezen'), btn('alt', set.stem ? 'sound' : 'mute', set.stem ? 'Voorlezen staat aan' : 'Voorlezen staat uit', () => { set.stem = !set.stem; keep(); if (set.stem) speak('Ik lees de aanwijzingen voor.', true); instellingen(); }), h('h2', null, 'Kaart'), kaartKeus(instellingen), uitleg(),
-    h('h2', null, 'Over de gegevens'), h('small', null, 'Deze app is een hulpmiddel. Borden en mensen ter plaatse gaan altijd voor. ' + (D ? D.bron : '') + ' Status van paden en liften: aletscharena.ch, met LiftRadar als reserve. Treintijden: transport.opendata.ch. Weer: Open-Meteo en MeteoSchweiz. Kaart: swisstopo, OpenStreetMap en Mapzen. Versie ' + VERSIE + '.'), naarbuiten('Officieel statusbericht (Duits)', BERICHT));
+    h('h2', null, 'Over de gegevens'), h('small', null, 'Deze app is een hulpmiddel. Borden en mensen ter plaatse gaan altijd voor. ' + (D ? D.bron : '') + ' Status van paden en liften: aletscharena.ch, met LiftRadar als reserve. Treintijden: transport.opendata.ch. Weer: Open-Meteo en MeteoSchweiz. Kaart: swisstopo, OpenStreetMap en Mapzen. Open je Google Maps, dan ziet Google waar je bent. Jullie huis geven we niet door. Versie ' + VERSIE + '.'), naarbuiten('Officieel statusbericht (Duits)', BERICHT));
 }
 const kaartKeus = na => h('div', { class: 'keus' }, [['sneeuw', 'Winter'], ['kaart', 'Topo'], ['foto', 'Luchtfoto']].map(([k, t]) => btn('', null, t, () => { set.kaart = k; keep(); if (V) V.base(k); na(); }, { 'aria-pressed': String(set.kaart === k) })));
 const uitleg = () => [h('h2', null, 'Kleuren op de kaart'), h('div', { class: 'key' }, [['#168a3a', 'Winterpad of lift: open gemeld'], ['#b3202a', 'Dicht gemeld'], ['#5a2fa8', 'Winterpad: niet bekend of het open is'], ['#4a5460', 'Lift: niet bekend'], ['#c2005f', 'Jouw wandeling'], ['#7fb0dc', 'Skipiste: hier niet lopen']].map(([c, t]) => h('span', null, h('i', { style: 'background:' + c }), t))), h('small', null, 'Schuif met één vinger. Zoom met twee vingers. Inzoomen laat bankjes, wc’s en restaurants zien. De winterkaart en de paden werken zonder bereik.')];
