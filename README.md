@@ -48,3 +48,5 @@ Steeds één vraag met een paar grote antwoorden. Begin: één voorstel (`C.voor
 **Op tijd weg en terug**: `vertrekAdvies()` rekent uit hoe laat je de deur uit moet, `laatste()` haalt de laatste trein of bus terug van vandaag op (transport.opendata.ch). Die telt mee in `eindtijd()`, die naar beneden afrondt op een kwartier. De eerste keer vraagt `welkom()` naar huis, plek en voorlezen.
 
 **Vertrektijden**: `ritUitleg()` toont per trein of bus het nummer, de eindbestemming, het spoor of de halte en de overstap. Geeft de dienstregeling geen spoor, dan staat dat er eerlijk bij.
+
+**Schermen kort houden**: details staan in uitklapstukken (`klap()`), die hun inhoud pas maken als je ze opent. `waakGps()` start de gps opnieuw als er tijdens het lopen geen nieuwe plek komt. Na een update ververst de app zichzelf (`vernieuw()`), nooit tijdens een wandeling.

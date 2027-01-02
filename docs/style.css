@@ -68,3 +68,6 @@ button.row::after,a.row::after{content:'';width:12px;height:12px;border:solid va
 .veld{width:100%;min-height:64px;border:3px solid var(--ink);border-radius:14px;padding:8px 16px;font-size:22px;font-weight:700;background:#fff}.veld::placeholder{font-weight:500;color:var(--dim)}
 .idee.weg{margin:10px 0}.idee.weg b{display:block}
 .rit .deel{display:block;margin-bottom:5px}.rit .deel b{display:inline;font:inherit;font-weight:800;color:var(--ink);min-width:0}.spoor{display:inline-block;background:#14306b;color:#fff;font-weight:800;font-size:20px;border-radius:7px;padding:2px 10px;margin:3px 0}
+.klappen{margin-top:16px;border-top:2px solid var(--line)}.klap{border-bottom:2px solid var(--line)}.klap>summary{min-height:66px;display:flex;align-items:center;gap:14px;font-weight:700;font-size:21px;cursor:pointer;list-style:none;touch-action:manipulation}.klap>summary::-webkit-details-marker{display:none}.klap>summary::after{content:'';width:12px;height:12px;border:solid var(--dim);border-width:0 3px 3px 0;transform:rotate(45deg);margin:-6px 8px 0 auto;flex:none}.klap[open]>summary::after{transform:rotate(-135deg);margin-top:6px}.klap>div{padding-bottom:16px}
+.idee .rituit{color:var(--ink);margin-top:4px}.idee .rituit .deel{display:block}.idee .rituit .deel b{display:inline;font:inherit;font-weight:800}
+.groteletters #body,.groteletters #nav{zoom:1.16}
